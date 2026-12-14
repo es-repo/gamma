@@ -1,0 +1,2159 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GAMMA MMA — Главное табло и Пульт судьи</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            arena: {
+              bg: '#0b0f17',
+              card: '#131926',
+              border: '#232d42',
+              red: '#dc2626',
+              blue: '#2563eb',
+              gold: '#eab308',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b0f17;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .red-glow {
+      box-shadow: 0 0 36px rgba(220, 38, 38, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .blue-glow {
+      box-shadow: 0 0 36px rgba(37, 99, 235, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .timer-glow-active {
+      text-shadow: 0 0 30px rgba(234, 179, 8, 0.45);
+    }
+    .timer-glow-warning {
+      text-shadow: 0 0 34px rgba(239, 68, 68, 0.8);
+    }
+    .timer-glow-rest {
+      text-shadow: 0 0 28px rgba(16, 185, 129, 0.55);
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f17;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #232d42;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-yellow-500 selection:text-slate-950">
+
+  <!-- TOP NAVIGATION & MODE SWITCHER -->
+  <header class="bg-[#101521] border-b border-arena-border px-3 sm:px-5 py-2.5 sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Brand + Mode Switcher -->
+      <div class="flex items-center gap-3">
+        <div class="flex flex-col leading-none select-none">
+          <span class="text-xl sm:text-2xl font-black tracking-widest text-white">GAMMA</span>
+          <span class="bg-red-600 text-white text-[9px] font-extrabold tracking-[0.18em] px-1.5 py-0.5 rounded-sm uppercase mt-0.5">
+            ARENA &amp; REMOTE
+          </span>
+        </div>
+
+        <!-- Mode Switcher Tabs -->
+        <div class="flex items-center bg-arena-bg border border-arena-border rounded-xl p-1">
+          <button
+            id="tabMainBtn"
+            onclick="switchAppMode('main')"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition bg-yellow-500 text-slate-950 shadow"
+          >
+            🖥️ Главное табло
+          </button>
+          <button
+            id="tabJudgeBtn"
+            onclick="switchAppMode('judge')"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition text-slate-300 hover:text-white"
+          >
+            📱 Пульт судьи
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Global Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Sound Test Mini-Bar (Main Mode) -->
+        <div id="soundTestBar" class="hidden xl:flex items-center gap-1.5 bg-arena-bg border border-arena-border rounded-xl px-2.5 py-1">
+          <span class="text-[11px] font-bold text-slate-400 uppercase mr-1">Тест звуков:</span>
+          <button onclick="playSoundEvent('knock10')" class="px-2 py-1 rounded-md bg-amber-950/80 hover:bg-amber-800 border border-amber-700/60 text-[11px] font-bold text-amber-200 transition" title="За 10 сек до конца раунда: тройной деревянный стук">
+            10с Стук
+          </button>
+          <button onclick="playSoundEvent('horn0')" class="px-2 py-1 rounded-md bg-red-950/80 hover:bg-red-800 border border-red-700/60 text-[11px] font-bold text-red-200 transition" title="Окончание раунда (00:00): гудок">
+            0с Гудок
+          </button>
+          <button onclick="playSoundEvent('whistle10')" class="px-2 py-1 rounded-md bg-emerald-950/80 hover:bg-emerald-800 border border-emerald-700/60 text-[11px] font-bold text-emerald-200 transition" title="За 10 сек до конца 1 мин перерыва: свисток">
+            10с Свисток
+          </button>
+        </div>
+
+        <!-- Connect Judge Phones Button (Main Mode) -->
+        <button
+          id="openPairingModalBtn"
+          onclick="openPairingModal()"
+          class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition shadow-lg shadow-indigo-600/20"
+        >
+          <span>📲</span>
+          <span>Подключить телефоны (<span id="connectedJudgesCount">0</span>/3)</span>
+        </button>
+
+        <!-- Mute Toggle -->
+        <button
+          id="muteBtn"
+          onclick="toggleMute()"
+          class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-arena-card hover:bg-slate-800 border border-arena-border text-xs font-bold text-slate-200 transition"
+        >
+          <span id="muteIcon">🔊</span>
+          <span class="hidden sm:inline" id="muteLabel">Звук ВКЛ</span>
+        </button>
+
+        <!-- Open Scoring Toggle (Main Mode) -->
+        <button
+          id="openScoringBtn"
+          onclick="toggleOpenScoring()"
+          class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-700/60 text-xs font-bold text-emerald-300 transition"
+        >
+          <span id="openScoringIcon">👁️</span>
+          <span class="hidden md:inline" id="openScoringLabel">Оценки открыты</span>
+        </button>
+
+        <!-- Presenter Mode (Main Mode) -->
+        <button
+          id="displayModeBtn"
+          onclick="toggleDisplayMode()"
+          title="Горячая клавиша: H"
+          class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-extrabold text-yellow-400 transition"
+        >
+          <span>🖥️</span>
+          <span class="hidden sm:inline" id="displayModeLabel">Режим экрана</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MODE A: MAIN SCOREBOARD VIEW                                          -->
+  <!-- ===================================================================== -->
+  <main id="mainScoreboardView" class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-5 flex flex-col gap-4">
+
+    <!-- ARENA & BOUT METADATA BAR -->
+    <div class="control-panel bg-arena-card border border-arena-border rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs text-slate-400 font-semibold">Площадка:</span>
+          <input id="arenaInput" type="text" value="Ковёр / Арена 1" oninput="broadcastSyncState()" class="bg-arena-bg border border-arena-border rounded-lg px-2.5 py-1 text-xs sm:text-sm font-bold text-white w-36 focus:outline-none focus:border-yellow-500" />
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs text-slate-400 font-semibold">Бой №</span>
+          <input id="fightNumberInput" type="number" min="1" value="1" oninput="broadcastSyncState()" class="bg-arena-bg border border-arena-border rounded-lg px-2.5 py-1 text-xs sm:text-sm font-mono font-bold text-yellow-400 w-16 focus:outline-none focus:border-yellow-500" />
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs text-slate-400 font-semibold">Категория:</span>
+          <input id="divisionInput" type="text" value="Seniors • -70.3 кг" oninput="broadcastSyncState()" class="bg-arena-bg border border-arena-border rounded-lg px-2.5 py-1 text-xs sm:text-sm font-semibold text-slate-200 w-40 sm:w-48 focus:outline-none focus:border-yellow-500" />
+        </div>
+      </div>
+
+      <!-- Compact Sound Test for Mobile/Tablet Screens -->
+      <div class="flex xl:hidden items-center gap-1.5">
+        <span class="text-[11px] font-bold text-slate-400">Звук:</span>
+        <button onclick="playSoundEvent('knock10')" class="px-2 py-1 rounded bg-amber-950 border border-amber-700/60 text-[11px] font-bold text-amber-200">10с Стук</button>
+        <button onclick="playSoundEvent('horn0')" class="px-2 py-1 rounded bg-red-950 border border-red-700/60 text-[11px] font-bold text-red-200">0с Гудок</button>
+        <button onclick="playSoundEvent('whistle10')" class="px-2 py-1 rounded bg-emerald-950 border border-emerald-700/60 text-[11px] font-bold text-emerald-200">10с Свисток</button>
+      </div>
+    </div>
+
+    <!-- TOP ARENA CARDS: RED CORNER | CLOCK | BLUE CORNER -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+      <!-- RED CORNER (LEFT) -->
+      <div class="lg:col-span-4 bg-gradient-to-br from-[#261016] via-arena-card to-arena-card border-2 border-red-600/80 rounded-2xl p-4 sm:p-5 red-glow flex flex-col justify-between relative overflow-hidden">
+        <div class="absolute top-0 left-0 right-0 h-1.5 bg-red-600"></div>
+
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-red-600 text-white text-xs font-black uppercase tracking-wider">
+              КРАСНЫЙ УГОЛ / RED
+            </span>
+            <div id="redAdjustmentBadge" class="hidden px-2.5 py-1 rounded-md text-xs font-extrabold"></div>
+          </div>
+
+          <div class="space-y-2">
+            <input
+              id="redNameInput"
+              type="text"
+              value="ИВАНОВ АЛЕКСАНДР"
+              oninput="syncFighterDisplay(); broadcastSyncState();"
+              placeholder="Имя спортсмена (Красный)"
+              class="w-full bg-black/35 focus:bg-black/55 border border-red-900/50 focus:border-red-500 rounded-xl px-3 py-2 text-2xl sm:text-3xl font-black uppercase tracking-tight text-white placeholder-slate-500 focus:outline-none transition"
+            />
+            <input
+              id="redClubInput"
+              type="text"
+              value="Молдова • Club Lion"
+              oninput="syncFighterDisplay(); broadcastSyncState();"
+              placeholder="Страна / Клуб"
+              class="w-full bg-black/20 focus:bg-black/40 border border-red-900/30 focus:border-red-500/60 rounded-lg px-3 py-1.5 text-sm sm:text-base font-semibold text-red-200 placeholder-slate-500 focus:outline-none transition"
+            />
+          </div>
+        </div>
+
+        <div class="mt-4 pt-4 border-t border-red-900/40 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Счёт 3-х судей</div>
+            <div id="redJudgesMini" class="text-lg sm:text-xl font-mono tabular-nums font-extrabold text-red-400 mt-0.5">
+              0 — 0 — 0
+            </div>
+          </div>
+
+          <div class="control-panel flex items-center gap-2">
+            <button
+              onclick="adjustCornerPoints('red', -1)"
+              class="px-3 py-2.5 rounded-xl bg-red-950 hover:bg-red-800 active:scale-95 border border-red-600/70 text-red-200 font-mono font-extrabold text-sm transition"
+              title="Снять 1 балл за фол"
+            >
+              −1 балл
+            </button>
+            <button
+              onclick="adjustCornerPoints('red', 1)"
+              class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-600 text-slate-200 font-mono font-extrabold text-sm transition"
+              title="Добавить / вернуть 1 балл"
+            >
+              +1 балл
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CENTER CLOCK & ROUND CONTROLS -->
+      <div class="lg:col-span-4 bg-arena-card border border-arena-border rounded-2xl p-4 sm:p-5 flex flex-col justify-between items-center text-center relative">
+        <div class="w-full flex items-center justify-between gap-2">
+          <span id="phaseBadge" class="px-3 py-1 rounded-full bg-yellow-500/15 border border-yellow-500/40 text-yellow-400 text-xs font-extrabold uppercase tracking-wider">
+            РАУНД 1 ИЗ 3
+          </span>
+          <span id="presetSummaryBadge" class="text-xs font-semibold text-slate-400">
+            Seniors • 3 × 3:00
+          </span>
+        </div>
+
+        <div class="my-3 sm:my-4 select-none">
+          <div
+            id="timerDisplay"
+            class="font-mono tabular-nums text-6xl sm:text-7xl xl:text-[84px] font-extrabold tracking-tight text-white leading-none timer-glow-active"
+          >
+            03:00
+          </div>
+          <div id="timerSubStatus" class="text-xs font-semibold uppercase tracking-widest text-slate-400 mt-2">
+            Ожидание команды «FIGHT»
+          </div>
+          <!-- Audio Cue Schedule Hint -->
+          <div class="mt-2 inline-flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-400 bg-black/30 px-3 py-1 rounded-full border border-arena-border/80">
+            <span>🪵 0:10 стук ×3</span>
+            <span>•</span>
+            <span>📯 0:00 гудок</span>
+            <span>•</span>
+            <span>📣 перерыв 0:10 свисток</span>
+          </div>
+        </div>
+
+        <div class="control-panel w-full space-y-2.5">
+          <div class="grid grid-cols-3 gap-2">
+            <button
+              id="startPauseBtn"
+              onclick="toggleTimer()"
+              class="col-span-2 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-black text-base uppercase tracking-wider shadow-lg shadow-emerald-600/20 transition"
+            >
+              ▶ СТАРТ (Пробел)
+            </button>
+            <button
+              onclick="resetCurrentTimer()"
+              class="py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs sm:text-sm transition"
+            >
+              ↺ Сброс
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <button
+              onclick="startRestPeriod()"
+              class="py-2 px-2 rounded-xl bg-teal-950/80 hover:bg-teal-900 border border-teal-700/60 text-teal-300 font-bold text-xs transition"
+              title="Перерыв 1:00 (свисток за 10 сек до конца)"
+            >
+              ⏱ Перерыв 1:00
+            </button>
+            <button
+              onclick="advanceRound()"
+              class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition"
+            >
+              След. раунд ⏭
+            </button>
+            <button
+              onclick="activateExtraRound()"
+              class="py-2 px-2 rounded-xl bg-amber-950/70 hover:bg-amber-900/80 border border-amber-700/60 text-amber-300 font-bold text-xs transition"
+            >
+              + Экстра 2:00
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BLUE CORNER (RIGHT) -->
+      <div class="lg:col-span-4 bg-gradient-to-bl from-[#101a2e] via-arena-card to-arena-card border-2 border-blue-600/80 rounded-2xl p-4 sm:p-5 blue-glow flex flex-col justify-between relative overflow-hidden">
+        <div class="absolute top-0 left-0 right-0 h-1.5 bg-blue-600"></div>
+
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div id="blueAdjustmentBadge" class="hidden px-2.5 py-1 rounded-md text-xs font-extrabold"></div>
+            <span class="ml-auto inline-flex items-center gap-2 px-3 py-1 rounded-md bg-blue-600 text-white text-xs font-black uppercase tracking-wider">
+              СИНИЙ УГОЛ / BLUE
+            </span>
+          </div>
+
+          <div class="space-y-2">
+            <input
+              id="blueNameInput"
+              type="text"
+              value="ПОПЕСКУ МИХАЙ"
+              oninput="syncFighterDisplay(); broadcastSyncState();"
+              placeholder="Имя спортсмена (Синий)"
+              class="w-full text-right bg-black/35 focus:bg-black/55 border border-blue-900/50 focus:border-blue-500 rounded-xl px-3 py-2 text-2xl sm:text-3xl font-black uppercase tracking-tight text-white placeholder-slate-500 focus:outline-none transition"
+            />
+            <input
+              id="blueClubInput"
+              type="text"
+              value="Румыния • Bucharest MMA"
+              oninput="syncFighterDisplay(); broadcastSyncState();"
+              placeholder="Страна / Клуб"
+              class="w-full text-right bg-black/20 focus:bg-black/40 border border-blue-900/30 focus:border-blue-500/60 rounded-lg px-3 py-1.5 text-sm sm:text-base font-semibold text-blue-200 placeholder-slate-500 focus:outline-none transition"
+            />
+          </div>
+        </div>
+
+        <div class="mt-4 pt-4 border-t border-blue-900/40 flex items-center justify-between gap-3">
+          <div class="control-panel flex items-center gap-2">
+            <button
+              onclick="adjustCornerPoints('blue', -1)"
+              class="px-3 py-2.5 rounded-xl bg-blue-950 hover:bg-blue-800 active:scale-95 border border-blue-600/70 text-blue-200 font-mono font-extrabold text-sm transition"
+              title="Снять 1 балл за фол"
+            >
+              −1 балл
+            </button>
+            <button
+              onclick="adjustCornerPoints('blue', 1)"
+              class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-600 text-slate-200 font-mono font-extrabold text-sm transition"
+              title="Добавить / вернуть 1 балл"
+            >
+              +1 балл
+            </button>
+          </div>
+
+          <div class="text-right">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Счёт 3-х судей</div>
+            <div id="blueJudgesMini" class="text-lg sm:text-xl font-mono tabular-nums font-extrabold text-blue-400 mt-0.5">
+              0 — 0 — 0
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAMMA PRESETS & BOUT UTILITIES -->
+    <section class="control-panel bg-arena-card border border-arena-border rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1">Регламент GAMMA:</span>
+        <button onclick="applyPreset('u16', 2, 120, 'U10–U16 • 2 × 2:00')" id="preset-u16" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-arena-bg border border-arena-border text-slate-300 hover:border-yellow-500 transition">
+          U10–U16 (2×2:00)
+        </button>
+        <button onclick="applyPreset('u18', 3, 120, 'U18 • 3 × 2:00')" id="preset-u18" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-arena-bg border border-arena-border text-slate-300 hover:border-yellow-500 transition">
+          U18 (3×2:00)
+        </button>
+        <button onclick="applyPreset('u24', 2, 180, 'U24 / Нац. • 2 × 3:00')" id="preset-u24" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-arena-bg border border-arena-border text-slate-300 hover:border-yellow-500 transition">
+          U24 / Нац. (2×3:00)
+        </button>
+        <button onclick="applyPreset('seniors', 3, 180, 'Seniors • 3 × 3:00')" id="preset-seniors" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-yellow-500/20 border border-yellow-500 text-yellow-300 transition">
+          Seniors Int. (3×3:00)
+        </button>
+        <button onclick="applyPreset('contender', 2, 300, 'Contender • 2 × 5:00')" id="preset-contender" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-arena-bg border border-arena-border text-slate-300 hover:border-yellow-500 transition">
+          Contender (2×5:00)
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="swapCorners()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition">
+          ⇄ Поменять углы
+        </button>
+        <button onclick="nextBoutReset()" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-extrabold text-white transition">
+          Новый бой (+1)
+        </button>
+      </div>
+    </section>
+
+    <!-- 3 JUDGES SCORING MATRIX -->
+    <section class="bg-arena-card border border-arena-border rounded-2xl p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold uppercase tracking-wide text-white flex items-center gap-2">
+            <span class="w-2 h-5 bg-yellow-500 rounded-sm inline-block"></span>
+            Судейские записки (3 судьи • Система 10-Point Must)
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Оценки принимаются автоматически с мобильных пультов судей или вводятся оператором вручную
+          </p>
+        </div>
+
+        <div id="liveVerdictBadge" class="px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm font-extrabold text-slate-200">
+          Ожидание оценок раундов
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left min-w-[760px]">
+          <thead>
+            <tr class="border-b border-arena-border text-xs uppercase tracking-wider text-slate-400 bg-black/25">
+              <th class="py-3 px-4 font-bold w-40">Раунд</th>
+              <th class="py-3 px-4 font-bold text-center">
+                Судья 1 <span id="judge1OnlineDot" class="inline-block w-2 h-2 rounded-full bg-slate-600 ml-1" title="Статус подключения пульта"></span>
+              </th>
+              <th class="py-3 px-4 font-bold text-center">
+                Судья 2 <span id="judge2OnlineDot" class="inline-block w-2 h-2 rounded-full bg-slate-600 ml-1" title="Статус подключения пульта"></span>
+              </th>
+              <th class="py-3 px-4 font-bold text-center">
+                Судья 3 <span id="judge3OnlineDot" class="inline-block w-2 h-2 rounded-full bg-slate-600 ml-1" title="Статус подключения пульта"></span>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="judgesTableBody" class="divide-y divide-arena-border/60"></tbody>
+          <tfoot>
+            <tr class="bg-black/20 border-t border-arena-border text-xs">
+              <td class="py-2.5 px-4 font-bold text-slate-300">Поправки / Фолы (± балл)</td>
+              <td colspan="3" class="py-2.5 px-4 text-center font-mono font-bold">
+                <span class="text-red-400">Красный: <span id="footerRedAdj">0</span></span>
+                <span class="mx-4 text-slate-600">|</span>
+                <span class="text-blue-400">Синий: <span id="footerBlueAdj">0</span></span>
+              </td>
+            </tr>
+            <tr class="bg-[#0e131c] border-t-2 border-yellow-500/50">
+              <td class="py-3.5 px-4 font-black uppercase text-sm text-yellow-400 tracking-wide">ИТОГОВЫЙ СЧЁТ</td>
+              <td class="py-3.5 px-4 text-center" id="totalJudge0"></td>
+              <td class="py-3.5 px-4 text-center" id="totalJudge1"></td>
+              <td class="py-3.5 px-4 text-center" id="totalJudge2"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- OFFICIAL DECISION & STOPPAGE BAR -->
+    <section class="control-panel bg-arena-card border border-arena-border rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+      <div>
+        <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-200">
+          Официальный вердикт и досрочное завершение (Правило 9)
+        </h3>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Объявление победителя по судейским запискам или фиксация досрочной победы
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="declareDecisionWinner()" class="px-4 py-2.5 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-yellow-500/15 transition">
+          🏆 Решение судей
+        </button>
+
+        <div class="h-6 w-px bg-arena-border hidden sm:block"></div>
+
+        <button onclick="declareStoppage('red', 'KO')" class="px-2.5 py-2 rounded-lg bg-red-950/90 hover:bg-red-700 border border-red-700 text-red-200 text-xs font-extrabold transition">Красн: KO</button>
+        <button onclick="declareStoppage('red', 'TKO')" class="px-2.5 py-2 rounded-lg bg-red-950/90 hover:bg-red-700 border border-red-700 text-red-200 text-xs font-extrabold transition">Красн: TKO</button>
+        <button onclick="declareStoppage('red', 'SUBMISSION')" class="px-2.5 py-2 rounded-lg bg-red-950/90 hover:bg-red-700 border border-red-700 text-red-200 text-xs font-extrabold transition">Красн: SUB</button>
+        <button onclick="declareStoppage('red', 'DQ (Дисквалификация синего)')" class="px-2.5 py-2 rounded-lg bg-red-950/90 hover:bg-red-700 border border-red-700 text-red-200 text-xs font-extrabold transition">Красн: DQ</button>
+
+        <div class="h-6 w-px bg-arena-border hidden sm:block"></div>
+
+        <button onclick="declareStoppage('blue', 'KO')" class="px-2.5 py-2 rounded-lg bg-blue-950/90 hover:bg-blue-700 border border-blue-700 text-blue-200 text-xs font-extrabold transition">Синий: KO</button>
+        <button onclick="declareStoppage('blue', 'TKO')" class="px-2.5 py-2 rounded-lg bg-blue-950/90 hover:bg-blue-700 border border-blue-700 text-blue-200 text-xs font-extrabold transition">Синий: TKO</button>
+        <button onclick="declareStoppage('blue', 'SUBMISSION')" class="px-2.5 py-2 rounded-lg bg-blue-950/90 hover:bg-blue-700 border border-blue-700 text-blue-200 text-xs font-extrabold transition">Синий: SUB</button>
+        <button onclick="declareStoppage('blue', 'DQ (Дисквалификация красного)')" class="px-2.5 py-2 rounded-lg bg-blue-950/90 hover:bg-blue-700 border border-blue-700 text-blue-200 text-xs font-extrabold transition">Синий: DQ</button>
+
+        <button onclick="declareStoppage('nc', 'NO CONTEST (Бой не состоялся)')" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 text-xs font-bold transition">No Contest</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODE B: MOBILE JUDGE REMOTE VIEW                                      -->
+  <!-- ===================================================================== -->
+  <section id="judgeRemoteView" class="hidden flex-1 max-w-lg w-full mx-auto p-3 sm:p-5 flex flex-col gap-3.5">
+
+    <!-- Connection Status Banner -->
+    <div class="bg-arena-card border border-arena-border rounded-2xl p-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span id="remoteConnDot" class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span>
+        <div>
+          <div id="remoteConnText" class="text-xs font-extrabold text-white">Локальный канал активен</div>
+          <div id="remoteBoutSummary" class="text-[11px] text-slate-400">Бой №1 • Раунд 1 из 3</div>
+        </div>
+      </div>
+      <button
+        onclick="openRemoteConnectModal()"
+        class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition"
+      >
+        🔗 Связь с табло
+      </button>
+    </div>
+
+    <!-- Step 1: Select Judge (1, 2, or 3) -->
+    <div class="bg-arena-card border border-arena-border rounded-2xl p-3.5">
+      <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
+        1. Выберите ваш номер судьи
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button onclick="selectRemoteJudge(0)" id="remJudgeBtn0" class="py-3 rounded-xl font-black text-sm border-2 bg-yellow-500 border-yellow-300 text-slate-950 transition">
+          СУДЬЯ 1
+        </button>
+        <button onclick="selectRemoteJudge(1)" id="remJudgeBtn1" class="py-3 rounded-xl font-black text-sm border-2 bg-arena-bg border-arena-border text-slate-300 transition">
+          СУДЬЯ 2
+        </button>
+        <button onclick="selectRemoteJudge(2)" id="remJudgeBtn2" class="py-3 rounded-xl font-black text-sm border-2 bg-arena-bg border-arena-border text-slate-300 transition">
+          СУДЬЯ 3
+        </button>
+      </div>
+    </div>
+
+    <!-- Step 2: Select Round -->
+    <div class="bg-arena-card border border-arena-border rounded-2xl p-3.5">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">2. Раунд боя</span>
+        <span class="text-[11px] text-yellow-400 font-semibold" id="remoteActiveRoundHint">Текущий: Раунд 1</span>
+      </div>
+      <div class="grid grid-cols-4 gap-2">
+        <button onclick="selectRemoteRound(0)" id="remRoundBtn0" class="py-2.5 rounded-xl font-extrabold text-xs sm:text-sm border bg-yellow-500/20 border-yellow-500 text-yellow-300 transition">
+          Раунд 1
+        </button>
+        <button onclick="selectRemoteRound(1)" id="remRoundBtn1" class="py-2.5 rounded-xl font-extrabold text-xs sm:text-sm border bg-arena-bg border-arena-border text-slate-300 transition">
+          Раунд 2
+        </button>
+        <button onclick="selectRemoteRound(2)" id="remRoundBtn2" class="py-2.5 rounded-xl font-extrabold text-xs sm:text-sm border bg-arena-bg border-arena-border text-slate-300 transition">
+          Раунд 3
+        </button>
+        <button onclick="selectRemoteRound(3)" id="remRoundBtn3" class="py-2.5 rounded-xl font-extrabold text-xs sm:text-sm border bg-arena-bg border-arena-border text-slate-300 transition">
+          Экстра
+        </button>
+      </div>
+    </div>
+
+    <!-- Step 3: Choose Corner Color & Points (10 down to 7) -->
+    <div class="bg-arena-card border border-arena-border rounded-2xl p-4 space-y-4">
+      <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+        3. Выберите цвет угла и баллы (от 10 до 7)
+      </div>
+
+      <!-- Quick 10-Point Must Presets -->
+      <div>
+        <div class="text-[11px] text-slate-400 mb-1.5">Быстрый выбор 10-Point Must:</div>
+        <div class="grid grid-cols-5 gap-1.5">
+          <button onclick="setRemoteBothScores(10, 9)" class="py-2 rounded-lg bg-red-950/80 hover:bg-red-800 border border-red-700/70 text-red-200 font-mono font-extrabold text-xs">
+            10–9 Кр
+          </button>
+          <button onclick="setRemoteBothScores(9, 10)" class="py-2 rounded-lg bg-blue-950/80 hover:bg-blue-800 border border-blue-700/70 text-blue-200 font-mono font-extrabold text-xs">
+            9–10 Сн
+          </button>
+          <button onclick="setRemoteBothScores(10, 8)" class="py-2 rounded-lg bg-red-950/80 hover:bg-red-800 border border-red-700/70 text-red-200 font-mono font-extrabold text-xs">
+            10–8 Кр
+          </button>
+          <button onclick="setRemoteBothScores(8, 10)" class="py-2 rounded-lg bg-blue-950/80 hover:bg-blue-800 border border-blue-700/70 text-blue-200 font-mono font-extrabold text-xs">
+            8–10 Сн
+          </button>
+          <button onclick="setRemoteBothScores(10, 10)" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-yellow-300 font-mono font-extrabold text-xs">
+            10–10
+          </button>
+        </div>
+      </div>
+
+      <!-- RED CORNER SCORE SELECTOR (10, 9, 8, 7) -->
+      <div class="rounded-2xl bg-gradient-to-r from-[#2a1117] to-[#1a131a] border-2 border-red-600/80 p-3.5">
+        <div class="flex items-center justify-between mb-2.5">
+          <div>
+            <span class="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-black uppercase tracking-wider">КРАСНЫЙ УГОЛ</span>
+            <div id="remRedFighterName" class="text-sm font-black text-white uppercase mt-1 truncate max-w-[220px]">
+              ИВАНОВ АЛЕКСАНДР
+            </div>
+          </div>
+          <div id="remRedSelectedVal" class="font-mono text-3xl font-black text-red-400">10</div>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <button onclick="setRemoteCornerScore('red', 10)" id="remRedBtn10" class="py-3.5 rounded-xl font-mono text-xl font-black border-2 bg-red-600 border-white text-white shadow-lg transition">10</button>
+          <button onclick="setRemoteCornerScore('red', 9)" id="remRedBtn9" class="py-3.5 rounded-xl font-mono text-xl font-black border-2 bg-black/40 border-red-900/60 text-red-200 transition">9</button>
+          <button onclick="setRemoteCornerScore('red', 8)" id="remRedBtn8" class="py-3.5 rounded-xl font-mono text-xl font-black border-2 bg-black/40 border-red-900/60 text-red-200 transition">8</button>
+          <button onclick="setRemoteCornerScore('red', 7)" id="remRedBtn7" class="py-3.5 rounded-xl font-mono text-xl font-black border-2 bg-black/40 border-red-900/60 text-red-200 transition">7</button>
+        </div>
+      </div>
+
+      <!-- BLUE CORNER SCORE SELECTOR (10, 9, 8, 7) -->
+      <div class="rounded-2xl bg-gradient-to-r from-[#121c33] to-[#141824] border-2 border-blue-600/80 p-3.5">
+        <div class="flex items-center justify-between mb-2.5">
+          <div>
+            <span class="px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-black uppercase tracking-wider">СИНИЙ УГОЛ</span>
+            <div id="remBlueFighterName" class="text-sm font-black text-white uppercase mt-1 truncate max-w-[220px]">
+              ПОПЕСКУ МИХАЙ
+            </div>
+          </div>
+          <div id="remBlueSelectedVal" class="font-mono text-3xl font-black text-blue-400">9</div>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <button onclick="setRemoteCornerScore('blue', 10)" id="remBlueBtn10" class="py-3.5 rounded-xl font-mono text-xl font-black border-2 bg-black/40 border-blue-900/60 text-blue-200 transition">10</button>
+          <button onclick="setRemoteCornerScore('blue', 9)" id="remBlueBtn9" class="py-3.5 rounded-xl font-mono text-xl font-black border-2 bg-blue-600 border-white text-white shadow-lg transition">9</button>
+          <button onclick="setRemoteCornerScore('blue', 8)" id="remBlueBtn8" class="py-3.5 rounded-xl font-mono text-xl font-black border-2 bg-black/40 border-blue-900/60 text-blue-200 transition">8</button>
+          <button onclick="setRemoteCornerScore('blue', 7)" id="remBlueBtn7" class="py-3.5 rounded-xl font-mono text-xl font-black border-2 bg-black/40 border-blue-900/60 text-blue-200 transition">7</button>
+        </div>
+      </div>
+
+      <!-- SEND TO SCOREBOARD BUTTON -->
+      <button
+        id="sendScoreBtn"
+        onclick="sendRemoteScoreToMain()"
+        class="w-full py-4 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-black text-base sm:text-lg uppercase tracking-wider shadow-xl shadow-emerald-600/25 transition flex items-center justify-center gap-2"
+      >
+        <span>📤 ОТПРАВИТЬ НА ТАБЛО:</span>
+        <span id="sendScorePreview" class="font-mono underline">10 : 9</span>
+      </button>
+
+      <div id="remoteSendStatus" class="hidden text-center text-xs font-extrabold py-2 px-3 rounded-xl bg-emerald-950/90 border border-emerald-500/60 text-emerald-300">
+        ✅ Оценка отправлена на главное табло!
+      </div>
+    </div>
+
+    <!-- Judge's Sent History for Current Bout -->
+    <div class="bg-arena-card border border-arena-border rounded-2xl p-3.5">
+      <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
+        Мои отправленные оценки (Бой №<span id="remHistoryFightNum">1</span>)
+      </div>
+      <div id="remoteHistoryList" class="grid grid-cols-3 gap-2 text-center font-mono text-xs">
+        <div class="p-2 rounded-lg bg-arena-bg border border-arena-border text-slate-400">Р1: — : —</div>
+        <div class="p-2 rounded-lg bg-arena-bg border border-arena-border text-slate-400">Р2: — : —</div>
+        <div class="p-2 rounded-lg bg-arena-bg border border-arena-border text-slate-400">Р3: — : —</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: PAIR JUDGE PHONES (MAIN SCOREBOARD HOST)                     -->
+  <!-- ===================================================================== -->
+  <div id="pairingModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-arena-card border border-arena-border rounded-3xl max-w-3xl w-full p-5 sm:p-7 shadow-2xl my-auto">
+      <div class="flex items-center justify-between gap-3 pb-4 border-b border-arena-border">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black uppercase text-white">
+            📲 Подключение мобильных пультов судей (Онлайн и Офлайн)
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Работает на одном устройстве во вкладках, по локальному Wi-Fi без интернета (WebRTC) или через QR-код
+          </p>
+        </div>
+        <button onclick="closePairingModal()" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5">
+        <!-- Left: Quick QR Launch for Phones -->
+        <div class="bg-arena-bg border border-arena-border rounded-2xl p-4 flex flex-col items-center text-center">
+          <div class="text-xs font-extrabold uppercase text-yellow-400 mb-2">
+            Шаг 1. Откройте пульт на телефоне судьи
+          </div>
+          <div id="hostQrContainer" class="bg-white p-3 rounded-xl inline-block mb-3"></div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Отсканируйте QR-код камерой телефона или откройте этот файл <code class="text-yellow-300">gamma_scoreboard_pro.html</code> на телефоне и нажмите вкладку <b>«📱 Пульт судьи»</b>.
+          </p>
+          <div class="mt-3 flex flex-wrap justify-center gap-1.5">
+            <button onclick="copyJudgeUrl(1)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200">Копировать URL Судьи 1</button>
+            <button onclick="copyJudgeUrl(2)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200">Судьи 2</button>
+            <button onclick="copyJudgeUrl(3)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200">Судьи 3</button>
+          </div>
+        </div>
+
+        <!-- Right: Direct Offline P2P Pairing (WebRTC) -->
+        <div class="bg-arena-bg border border-arena-border rounded-2xl p-4 flex flex-col justify-between space-y-3">
+          <div>
+            <div class="text-xs font-extrabold uppercase text-indigo-400 mb-1.5">
+              Шаг 2. Прямое соединение без интернета (P2P)
+            </div>
+            <p class="text-xs text-slate-400 mb-3">
+              Если пульт открыт на отдельном телефоне: выберите судью, создайте код приглашения и вставьте ответный код с телефона.
+            </p>
+
+            <div class="flex items-center gap-2 mb-2">
+              <select id="hostPairJudgeSelect" class="bg-arena-card border border-arena-border rounded-lg px-2.5 py-1.5 text-xs font-bold text-white">
+                <option value="0">Судья 1</option>
+                <option value="1">Судья 2</option>
+                <option value="2">Судья 3</option>
+              </select>
+              <button onclick="createHostWebRTCOffer()" class="flex-1 py-1.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-extrabold text-white transition">
+                Создать код подключения
+              </button>
+            </div>
+
+            <textarea
+              id="hostOfferOutput"
+              rows="2"
+              readonly
+              placeholder="Здесь появится код приглашения для телефона судьи..."
+              class="w-full bg-black/40 border border-arena-border rounded-lg p-2 font-mono text-[10px] text-emerald-300 focus:outline-none"
+            ></textarea>
+            <button onclick="copyTextarea('hostOfferOutput')" class="mt-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200">
+              📋 Скопировать код приглашения
+            </button>
+          </div>
+
+          <div class="pt-2 border-t border-arena-border">
+            <label class="block text-[11px] font-bold text-slate-300 mb-1">Вставьте ответный код с телефона судьи:</label>
+            <div class="flex gap-2">
+              <input
+                id="hostAnswerInput"
+                type="text"
+                placeholder="Вставьте код ответа..."
+                class="flex-1 bg-black/40 border border-arena-border rounded-lg px-2.5 py-1.5 font-mono text-[10px] text-white focus:outline-none focus:border-emerald-500"
+              />
+              <button onclick="acceptHostWebRTCAnswer()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white">
+                Связать
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Connected Judges Status Bar -->
+      <div class="mt-5 pt-4 border-t border-arena-border flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-3">
+          <span id="modalJ0Status" class="px-3 py-1 rounded-full bg-slate-800 text-slate-400 font-bold">Судья 1: ожидание</span>
+          <span id="modalJ1Status" class="px-3 py-1 rounded-full bg-slate-800 text-slate-400 font-bold">Судья 2: ожидание</span>
+          <span id="modalJ2Status" class="px-3 py-1 rounded-full bg-slate-800 text-slate-400 font-bold">Судья 3: ожидание</span>
+        </div>
+        <button onclick="closePairingModal()" class="px-5 py-2 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black uppercase">
+          Готово
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: REMOTE PHONE PAIRING HANDSHAKE                               -->
+  <!-- ===================================================================== -->
+  <div id="remoteConnectModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-arena-card border border-arena-border rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-arena-border">
+        <h3 class="text-base font-black uppercase text-white">🔗 Подключение пульта к табло</h3>
+        <button onclick="closeRemoteConnectModal()" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Если вы открыли пульт на том же компьютере — связь работает автоматически. Для подключения с отдельного телефона по Wi-Fi без интернета:
+      </p>
+
+      <div>
+        <label class="block text-[11px] font-bold text-slate-300 mb-1">1. Вставьте код приглашения с главного табло:</label>
+        <textarea
+          id="remoteOfferInput"
+          rows="2"
+          placeholder="Вставьте код приглашения сюда..."
+          class="w-full bg-black/40 border border-arena-border rounded-lg p-2 font-mono text-[10px] text-white focus:outline-none focus:border-indigo-500"
+        ></textarea>
+        <button onclick="processRemoteOffer()" class="mt-1.5 w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-extrabold text-white">
+          Сгенерировать ответный код
+        </button>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold text-slate-300 mb-1">2. Скопируйте ответный код и передайте на табло:</label>
+        <textarea
+          id="remoteAnswerOutput"
+          rows="2"
+          readonly
+          placeholder="Ответный код появится здесь..."
+          class="w-full bg-black/40 border border-arena-border rounded-lg p-2 font-mono text-[10px] text-emerald-300 focus:outline-none"
+        ></textarea>
+        <button onclick="copyTextarea('remoteAnswerOutput')" class="mt-1.5 w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white">
+          📋 Скопировать ответный код
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: WINNER ANNOUNCEMENT OVERLAY                                  -->
+  <!-- ===================================================================== -->
+  <div id="winnerOverlay" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div id="winnerCard" class="max-w-2xl w-full rounded-3xl border-2 p-6 sm:p-10 text-center shadow-2xl relative">
+      <div class="text-xs font-black uppercase tracking-[0.25em] text-yellow-400 mb-2">
+        ОФИЦИАЛЬНЫЙ РЕЗУЛЬТАТ БОЯ • GAMMA
+      </div>
+      <div id="winnerCornerTag" class="inline-block px-4 py-1 rounded-full text-xs font-black uppercase tracking-wider mb-4">
+        ПОБЕДИТЕЛЬ — КРАСНЫЙ УГОЛ
+      </div>
+      <h2 id="winnerNameTitle" class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white mb-2">
+        ИВАНОВ АЛЕКСАНДР
+      </h2>
+      <p id="winnerClubTitle" class="text-base sm:text-lg font-semibold text-slate-300 mb-6">
+        Молдова • Club Lion
+      </p>
+
+      <div class="bg-black/40 border border-white/10 rounded-2xl p-4 mb-6">
+        <div id="winnerMethodText" class="text-lg sm:text-2xl font-extrabold text-yellow-400">
+          Единогласное решение судей (Unanimous Decision)
+        </div>
+        <div id="winnerScoresDetail" class="font-mono text-sm sm:text-base text-slate-300 mt-1.5">
+          30–27 • 30–27 • 29–28
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button onclick="closeWinnerOverlay()" class="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm font-bold text-white transition">
+          Вернуться к табло
+        </button>
+        <button onclick="closeWinnerOverlay(); nextBoutReset();" class="px-6 py-3 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-slate-950 text-sm font-black uppercase tracking-wide transition">
+          Следующий бой →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING EXIT PRESENTER MODE BUTTON -->
+  <button
+    id="exitDisplayFloatBtn"
+    onclick="toggleDisplayMode()"
+    class="hidden fixed bottom-4 right-4 z-40 px-4 py-2.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-slate-600 text-xs font-bold text-slate-200 shadow-xl backdrop-blur"
+  >
+    ⚙️ Показать панель управления (H)
+  </button>
+
+  <script>
+    /**
+     * GAMMA MMA Scoreboard & Mobile Judge Remote System
+     * Includes custom Web Audio cues:
+     *  - 19 seconds before end of fight round: Triple Wooden Knock
+     *  - 0 seconds (end of fight round): Air Horn / Buzzer
+     *  - 10 seconds before end of 1-minute rest: Referee Whistle
+     */
+    const state = {
+      appMode: 'main', // 'main' | 'judge'
+      presetKey: 'seniors',
+      totalRounds: 3,
+      roundDurationSec: 180,
+      restDurationSec: 60,
+      extraDurationSec: 120,
+      currentRound: 1,
+      isExtraRound: false,
+      isRest: false,
+      remainingSec: 180,
+      isRunning: false,
+      timerInterval: null,
+      muted: false,
+      openScoring: true,
+      displayMode: false,
+      redAdjustment: 0,
+      blueAdjustment: 0,
+      // scores[roundIdx][judgeIdx] = { red: number|null, blue: number|null }
+      scores: [
+        [{ red: null, blue: null }, { red: null, blue: null }, { red: null, blue: null }],
+        [{ red: null, blue: null }, { red: null, blue: null }, { red: null, blue: null }],
+        [{ red: null, blue: null }, { red: null, blue: null }, { red: null, blue: null }],
+        [{ red: null, blue: null }, { red: null, blue: null }, { red: null, blue: null }]
+      ],
+      // Remote Judge State
+      remoteJudgeIdx: 0,
+      remoteRoundIdx: 0,
+      remoteRedScore: 10,
+      remoteBlueScore: 9,
+      // Connected judges tracker
+      judgeConnected: [false, false, false]
+    };
+
+    const SCORE_PRESETS = [
+      { label: '10–9', red: 10, blue: 9, side: 'red' },
+      { label: '9–10', red: 9, blue: 10, side: 'blue' },
+      { label: '10–8', red: 10, blue: 8, side: 'red' },
+      { label: '8–10', red: 8, blue: 10, side: 'blue' },
+      { label: '10–7', red: 10, blue: 7, side: 'red' },
+      { label: '7–10', red: 7, blue: 10, side: 'blue' },
+      { label: '10–10', red: 10, blue: 10, side: 'even' }
+    ];
+
+    // =========================================================================
+    // 1. CUSTOM WEB AUDIO SYNTHESIZER (19s Knock, 0s Horn, 10s Rest Whistle)
+    // =========================================================================
+    let audioCtx = null;
+
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    /**
+     * Synthesizes a single crisp wooden clapper knock
+     */
+    function triggerSingleWoodKnock(startTime) {
+      if (!audioCtx) return;
+
+      // 1. Pitched resonant woodblock body
+      const osc = audioCtx.createOscillator();
+      const oscGain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(860, startTime);
+      osc.frequency.exponentialRampToValueAtTime(340, startTime + 0.065);
+
+      oscGain.gain.setValueAtTime(0.001, startTime);
+      oscGain.gain.linearRampToValueAtTime(0.75, startTime + 0.004);
+      oscGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.075);
+
+      osc.connect(oscGain);
+      oscGain.connect(audioCtx.destination);
+      osc.start(startTime);
+      osc.stop(startTime + 0.08);
+
+      // 2. Bandpass-filtered noise burst for authentic wooden impact transient
+      const bufferSize = Math.floor(audioCtx.sampleRate * 0.05);
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        output[i] = Math.random() * 2 - 1;
+      }
+
+      const whiteNoise = audioCtx.createBufferSource();
+      whiteNoise.buffer = noiseBuffer;
+
+      const bandpass = audioCtx.createBiquadFilter();
+      bandpass.type = 'bandpass';
+      bandpass.frequency.setValueAtTime(1150, startTime);
+      bandpass.Q.setValueAtTime(4.5, startTime);
+
+      const noiseGain = audioCtx.createGain();
+      noiseGain.gain.setValueAtTime(0.85, startTime);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.045);
+
+      whiteNoise.connect(bandpass);
+      bandpass.connect(noiseGain);
+      noiseGain.connect(audioCtx.destination);
+      whiteNoise.start(startTime);
+    }
+
+    /**
+     * Plays exact GAMMA audio cues:
+     * - 'knock10': Triple wooden knock (at 0:10 left in round)
+     * - 'horn0': Loud sustained arena air-horn (at 0:00 end of round)
+     * - 'whistle10': Pea-trill referee whistle (at 0:10 left in 1-min rest)
+     * - 'start': Short start tone
+     */
+    function playSoundEvent(type) {
+      if (state.muted) return;
+      try {
+        ensureAudioCtx();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        if (type === 'knock10') {
+          // Triple wooden knock spaced 190ms apart
+          triggerSingleWoodKnock(now);
+          triggerSingleWoodKnock(now + 0.19);
+          triggerSingleWoodKnock(now + 0.38);
+          return;
+        }
+
+        if (type === 'horn0') {
+          // Sustained loud dual-tone air horn / buzzer (1.25 seconds)
+          const duration = 1.25;
+          const freqs = [392.0, 493.88, 587.33];
+          freqs.forEach((freq) => {
+            const osc = audioCtx.createOscillator();
+            const filter = audioCtx.createBiquadFilter();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.linearRampToValueAtTime(freq * 0.985, now + duration);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(1800, now);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.24, now + 0.03);
+            gain.gain.setValueAtTime(0.22, now + duration - 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+          });
+          return;
+        }
+
+        if (type === 'whistle10') {
+          // Sharp Referee Whistle with 34Hz pea-trill modulation (0.85 seconds)
+          const duration = 0.85;
+          const carrier = audioCtx.createOscillator();
+          const trillOsc = audioCtx.createOscillator();
+          const trillGain = audioCtx.createGain();
+          const mainGain = audioCtx.createGain();
+
+          carrier.type = 'sine';
+          carrier.frequency.setValueAtTime(2820, now);
+          carrier.frequency.linearRampToValueAtTime(2940, now + 0.15);
+          carrier.frequency.setValueAtTime(2880, now + duration - 0.1);
+
+          // Pea trill modulation
+          trillOsc.type = 'sine';
+          trillOsc.frequency.setValueAtTime(34, now);
+          trillGain.gain.setValueAtTime(140, now);
+
+          trillOsc.connect(trillGain);
+          trillGain.connect(carrier.frequency);
+
+          mainGain.gain.setValueAtTime(0.001, now);
+          mainGain.gain.linearRampToValueAtTime(0.32, now + 0.03);
+          mainGain.gain.setValueAtTime(0.30, now + duration - 0.08);
+          mainGain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+          carrier.connect(mainGain);
+          mainGain.connect(audioCtx.destination);
+
+          carrier.start(now);
+          trillOsc.start(now);
+          carrier.stop(now + duration);
+          trillOsc.stop(now + duration);
+          return;
+        }
+
+        if (type === 'start') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.36);
+        }
+      } catch (err) {
+        console.warn('Audio error:', err);
+      }
+    }
+
+    // =========================================================================
+    // 2. BOUT TIMER & ROUND LOGIC
+    // =========================================================================
+    function formatTime(sec) {
+      const safe = Math.max(0, sec);
+      const mins = Math.floor(safe / 60);
+      const rem = safe % 60;
+      return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+
+    function renderTimer() {
+      const timerEl = document.getElementById('timerDisplay');
+      const phaseEl = document.getElementById('phaseBadge');
+      const subEl = document.getElementById('timerSubStatus');
+      const startBtn = document.getElementById('startPauseBtn');
+
+      timerEl.textContent = formatTime(state.remainingSec);
+      timerEl.classList.remove('text-white', 'text-emerald-400', 'text-red-500', 'timer-glow-active', 'timer-glow-warning', 'timer-glow-rest');
+
+      if (state.isRest) {
+        phaseEl.textContent = 'ПЕРЕРЫВ (1:00)';
+        phaseEl.className = 'px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 text-xs font-extrabold uppercase tracking-wider';
+        timerEl.classList.add('text-emerald-400', 'timer-glow-rest');
+        subEl.textContent = state.remainingSec <= 10 && state.isRunning
+          ? 'СВИСТОК — СЕКУНДАНТАМ ПОКИНУТЬ ПЛОЩАДКУ!'
+          : (state.isRunning ? 'Отдых между раундами (Правило 4.3)' : 'Пауза перерыва');
+      } else {
+        const roundLabel = state.isExtraRound
+          ? 'ЭКСТРА-РАУНД (2:00)'
+          : `РАУНД ${state.currentRound} ИЗ ${state.totalRounds}`;
+        phaseEl.textContent = roundLabel;
+        phaseEl.className = 'px-3 py-1 rounded-full bg-yellow-500/15 border border-yellow-500/40 text-yellow-400 text-xs font-extrabold uppercase tracking-wider';
+
+        if (state.remainingSec <= 10 && state.remainingSec > 0 && state.isRunning) {
+          timerEl.classList.add('text-red-500', 'timer-glow-warning');
+        } else {
+          timerEl.classList.add('text-white', 'timer-glow-active');
+        }
+
+        if (state.remainingSec === 0) {
+          subEl.textContent = 'ГУДОК — ВРЕМЯ РАУНДА ИСТЕКЛО';
+        } else if (state.isRunning) {
+          subEl.textContent = 'БОЙ ИДЁТ («FIGHT»)';
+        } else {
+          subEl.textContent = 'ОСТАНОВЛЕНО («STOP»)';
+        }
+      }
+
+      if (state.isRunning) {
+        startBtn.textContent = '⏸ ПАУЗА (Пробел)';
+        startBtn.className = 'col-span-2 py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 active:scale-[0.99] text-white font-black text-base uppercase tracking-wider shadow-lg shadow-amber-600/20 transition';
+      } else {
+        startBtn.textContent = '▶ СТАРТ (Пробел)';
+        startBtn.className = 'col-span-2 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-black text-base uppercase tracking-wider shadow-lg shadow-emerald-600/20 transition';
+      }
+    }
+
+    function toggleTimer() {
+      if (state.isRunning) {
+        pauseTimer();
+      } else {
+        if (state.remainingSec === 0) {
+          resetCurrentTimer();
+        }
+        state.isRunning = true;
+        playSoundEvent('start');
+        renderTimer();
+
+        state.timerInterval = setInterval(() => {
+          if (state.remainingSec > 0) {
+            state.remainingSec -= 1;
+
+            // Exact Sound Cue Logic:
+            if (!state.isRest) {
+              // 1. 10 seconds before end of fight round -> Triple Wooden Knock
+              if (state.remainingSec === 10) {
+                playSoundEvent('knock10');
+              }
+              // 2. End of fight round (0 seconds) -> Air Horn
+              if (state.remainingSec === 0) {
+                playSoundEvent('horn0');
+                pauseTimer(false);
+              }
+            } else {
+              // 3. 10 seconds before end of 1-minute rest -> Referee Whistle
+              if (state.remainingSec === 10) {
+                playSoundEvent('whistle10');
+              }
+              if (state.remainingSec === 0) {
+                playSoundEvent('start');
+                pauseTimer(false);
+              }
+            }
+
+            renderTimer();
+          }
+        }, 1000);
+      }
+    }
+
+    function pauseTimer(shouldRender = true) {
+      state.isRunning = false;
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+      if (shouldRender) renderTimer();
+    }
+
+    function resetCurrentTimer() {
+      pauseTimer(false);
+      if (state.isRest) state.remainingSec = state.restDurationSec;
+      else if (state.isExtraRound) state.remainingSec = state.extraDurationSec;
+      else state.remainingSec = state.roundDurationSec;
+      renderTimer();
+    }
+
+    function startRestPeriod() {
+      pauseTimer(false);
+      state.isRest = true;
+      state.remainingSec = state.restDurationSec;
+      renderTimer();
+      broadcastSyncState();
+    }
+
+    function advanceRound() {
+      pauseTimer(false);
+      if (state.isRest) {
+        state.isRest = false;
+        if (state.currentRound < state.totalRounds) state.currentRound += 1;
+        state.remainingSec = state.roundDurationSec;
+      } else if (!state.isExtraRound && state.currentRound < state.totalRounds) {
+        state.currentRound += 1;
+        state.remainingSec = state.roundDurationSec;
+      } else {
+        state.remainingSec = state.isExtraRound ? state.extraDurationSec : state.roundDurationSec;
+      }
+      renderTimer();
+      renderJudgesTable();
+      broadcastSyncState();
+    }
+
+    function activateExtraRound() {
+      pauseTimer(false);
+      state.isRest = false;
+      state.isExtraRound = true;
+      state.remainingSec = state.extraDurationSec;
+      renderTimer();
+      renderJudgesTable();
+      broadcastSyncState();
+    }
+
+    function applyPreset(key, rounds, durationSec, label) {
+      pauseTimer(false);
+      state.presetKey = key;
+      state.totalRounds = rounds;
+      state.roundDurationSec = durationSec;
+      state.currentRound = 1;
+      state.isExtraRound = false;
+      state.isRest = false;
+      state.remainingSec = durationSec;
+
+      document.getElementById('presetSummaryBadge').textContent = label;
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.className = 'preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-arena-bg border border-arena-border text-slate-300 hover:border-yellow-500 transition';
+      });
+      const activeBtn = document.getElementById(`preset-${key}`);
+      if (activeBtn) {
+        activeBtn.className = 'preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-yellow-500/20 border border-yellow-500 text-yellow-300 transition';
+      }
+
+      renderTimer();
+      renderJudgesTable();
+      broadcastSyncState();
+    }
+
+    // =========================================================================
+    // 3. CORNER POINTS (+/- 1) & 3-JUDGE SCORING MATRIX
+    // =========================================================================
+    function adjustCornerPoints(corner, delta) {
+      if (corner === 'red') state.redAdjustment += delta;
+      else state.blueAdjustment += delta;
+      renderAdjustments();
+      renderTotalsAndVerdict();
+      broadcastSyncState();
+    }
+
+    function renderAdjustments() {
+      const redBadge = document.getElementById('redAdjustmentBadge');
+      const blueBadge = document.getElementById('blueAdjustmentBadge');
+
+      if (state.redAdjustment !== 0) {
+        const sign = state.redAdjustment > 0 ? '+' : '';
+        redBadge.textContent = `${sign}${state.redAdjustment} балл`;
+        redBadge.className = state.redAdjustment < 0
+          ? 'px-2.5 py-1 rounded-md text-xs font-mono font-extrabold bg-amber-500/20 border border-amber-500/60 text-amber-300'
+          : 'px-2.5 py-1 rounded-md text-xs font-mono font-extrabold bg-emerald-500/20 border border-emerald-500/60 text-emerald-300';
+      } else {
+        redBadge.className = 'hidden';
+      }
+
+      if (state.blueAdjustment !== 0) {
+        const sign = state.blueAdjustment > 0 ? '+' : '';
+        blueBadge.textContent = `${sign}${state.blueAdjustment} балл`;
+        blueBadge.className = state.blueAdjustment < 0
+          ? 'px-2.5 py-1 rounded-md text-xs font-mono font-extrabold bg-amber-500/20 border border-amber-500/60 text-amber-300'
+          : 'px-2.5 py-1 rounded-md text-xs font-mono font-extrabold bg-emerald-500/20 border border-emerald-500/60 text-emerald-300';
+      } else {
+        blueBadge.className = 'hidden';
+      }
+
+      document.getElementById('footerRedAdj').textContent = state.redAdjustment > 0 ? `+${state.redAdjustment}` : `${state.redAdjustment}`;
+      document.getElementById('footerBlueAdj').textContent = state.blueAdjustment > 0 ? `+${state.blueAdjustment}` : `${state.blueAdjustment}`;
+    }
+
+    function setJudgeRoundScore(roundIdx, judgeIdx, redVal, blueVal) {
+      const current = state.scores[roundIdx][judgeIdx];
+      if (current.red === redVal && current.blue === blueVal) {
+        state.scores[roundIdx][judgeIdx] = { red: null, blue: null };
+      } else {
+        state.scores[roundIdx][judgeIdx] = { red: redVal, blue: blueVal };
+      }
+      renderJudgesTable();
+      broadcastSyncState();
+    }
+
+    function renderJudgesTable() {
+      const tbody = document.getElementById('judgesTableBody');
+      const rowsToRender = [];
+
+      for (let r = 0; r < state.totalRounds; r++) {
+        rowsToRender.push({ index: r, title: `Раунд ${r + 1}`, isCurrent: !state.isExtraRound && state.currentRound === r + 1 });
+      }
+      if (state.isExtraRound) {
+        rowsToRender.push({ index: 3, title: 'Экстра-раунд', isCurrent: true });
+      }
+
+      let html = '';
+      rowsToRender.forEach((row) => {
+        const rowHighlight = row.isCurrent ? 'bg-yellow-500/[0.04]' : '';
+        html += `<tr class="${rowHighlight}">`;
+        html += `
+          <td class="py-3 px-4 align-middle">
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-sm ${row.isCurrent ? 'text-yellow-400' : 'text-slate-200'}">${row.title}</span>
+              ${row.isCurrent ? '<span class="w-2 h-2 rounded-full bg-yellow-400 animate-pulse"></span>' : ''}
+            </div>
+          </td>
+        `;
+
+        for (let j = 0; j < 3; j++) {
+          const cell = state.scores[row.index][j];
+          const hasScore = cell.red !== null && cell.blue !== null;
+
+          let scoreDisplayHtml = '';
+          if (!hasScore) {
+            scoreDisplayHtml = `<span class="font-mono text-sm font-bold text-slate-600">— : —</span>`;
+          } else if (!state.openScoring) {
+            scoreDisplayHtml = `<span class="px-3 py-1 rounded-md bg-slate-800 border border-slate-700 text-xs font-bold text-slate-400">ПРИНЯТО</span>`;
+          } else {
+            const redColor = cell.red > cell.blue ? 'text-red-400 font-black' : 'text-slate-300 font-bold';
+            const blueColor = cell.blue > cell.red ? 'text-blue-400 font-black' : 'text-slate-300 font-bold';
+            scoreDisplayHtml = `
+              <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-lg bg-black/40 border border-arena-border font-mono tabular-nums text-lg">
+                <span class="${redColor}">${cell.red}</span>
+                <span class="text-slate-600">:</span>
+                <span class="${blueColor}">${cell.blue}</span>
+              </div>
+            `;
+          }
+
+          let buttonsHtml = '<div class="control-panel flex flex-wrap justify-center gap-1 mt-2">';
+          SCORE_PRESETS.forEach((p) => {
+            const isSelected = cell.red === p.red && cell.blue === p.blue;
+            let btnStyle = 'bg-arena-bg border-arena-border text-slate-400 hover:text-white hover:border-slate-500';
+            if (isSelected) {
+              if (p.side === 'red') btnStyle = 'bg-red-600 border-red-400 text-white font-black';
+              else if (p.side === 'blue') btnStyle = 'bg-blue-600 border-blue-400 text-white font-black';
+              else btnStyle = 'bg-yellow-500 border-yellow-300 text-slate-950 font-black';
+            }
+            buttonsHtml += `
+              <button
+                onclick="setJudgeRoundScore(${row.index}, ${j}, ${p.red}, ${p.blue})"
+                class="px-1.5 py-0.5 rounded border text-[11px] font-mono transition ${btnStyle}"
+              >
+                ${p.label}
+              </button>
+            `;
+          });
+          buttonsHtml += '</div>';
+
+          html += `
+            <td class="py-3 px-3 text-center align-middle">
+              ${scoreDisplayHtml}
+              ${buttonsHtml}
+            </td>
+          `;
+        }
+
+        html += `</tr>`;
+      });
+
+      tbody.innerHTML = html;
+      renderTotalsAndVerdict();
+    }
+
+    function calculateJudgeTotals() {
+      const activeIndices = [];
+      for (let r = 0; r < state.totalRounds; r++) activeIndices.push(r);
+      if (state.isExtraRound) activeIndices.push(3);
+
+      const totals = [];
+      for (let j = 0; j < 3; j++) {
+        let redSum = 0;
+        let blueSum = 0;
+        let judgeHasAny = false;
+
+        activeIndices.forEach((rIdx) => {
+          const s = state.scores[rIdx][j];
+          if (s.red !== null && s.blue !== null) {
+            redSum += s.red;
+            blueSum += s.blue;
+            judgeHasAny = true;
+          }
+        });
+
+        const finalRed = judgeHasAny || state.redAdjustment !== 0 ? redSum + state.redAdjustment : 0;
+        const finalBlue = judgeHasAny || state.blueAdjustment !== 0 ? blueSum + state.blueAdjustment : 0;
+
+        totals.push({
+          red: finalRed,
+          blue: finalBlue,
+          scored: judgeHasAny || state.redAdjustment !== 0 || state.blueAdjustment !== 0
+        });
+      }
+
+      return { totals };
+    }
+
+    function renderTotalsAndVerdict() {
+      const { totals } = calculateJudgeTotals();
+
+      totals.forEach((t, idx) => {
+        const el = document.getElementById(`totalJudge${idx}`);
+        if (!t.scored) {
+          el.innerHTML = `<span class="font-mono text-base font-bold text-slate-600">0 : 0</span>`;
+          return;
+        }
+        if (!state.openScoring) {
+          el.innerHTML = `<span class="px-3 py-1 rounded bg-slate-800 text-xs font-bold text-slate-400">СКРЫТО</span>`;
+          return;
+        }
+
+        const redClass = t.red > t.blue ? 'text-red-400 underline decoration-red-500/60' : 'text-slate-200';
+        const blueClass = t.blue > t.red ? 'text-blue-400 underline decoration-blue-500/60' : 'text-slate-200';
+
+        el.innerHTML = `
+          <span class="font-mono tabular-nums text-xl sm:text-2xl font-black">
+            <span class="${redClass}">${t.red}</span>
+            <span class="text-slate-500 mx-1">:</span>
+            <span class="${blueClass}">${t.blue}</span>
+          </span>
+        `;
+      });
+
+      if (state.openScoring) {
+        document.getElementById('redJudgesMini').textContent = totals.map((t) => t.red).join(' — ');
+        document.getElementById('blueJudgesMini').textContent = totals.map((t) => t.blue).join(' — ');
+      } else {
+        document.getElementById('redJudgesMini').textContent = '• — • — •';
+        document.getElementById('blueJudgesMini').textContent = '• — • — •';
+      }
+
+      const verdictEl = document.getElementById('liveVerdictBadge');
+      const hasAnyData = totals.some((t) => t.scored);
+
+      if (!hasAnyData) {
+        verdictEl.textContent = 'Ожидание оценок раундов';
+        verdictEl.className = 'px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm font-extrabold text-slate-400';
+        return;
+      }
+
+      if (!state.openScoring) {
+        verdictEl.textContent = 'Оценки скрыты до решения';
+        verdictEl.className = 'px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm font-extrabold text-slate-300';
+        return;
+      }
+
+      const outcome = evaluateOutcome(totals);
+      verdictEl.textContent = outcome.summaryText;
+      verdictEl.className = outcome.badgeClass;
+    }
+
+    function evaluateOutcome(totals) {
+      let redWins = 0;
+      let blueWins = 0;
+      let draws = 0;
+
+      totals.forEach((t) => {
+        if (t.red > t.blue) redWins++;
+        else if (t.blue > t.red) blueWins++;
+        else draws++;
+      });
+
+      const redName = document.getElementById('redNameInput').value.trim() || 'Красный угол';
+      const blueName = document.getElementById('blueNameInput').value.trim() || 'Синий угол';
+
+      if (redWins === 3) {
+        return {
+          winner: 'red',
+          method: 'Единогласное решение судей (Unanimous Decision)',
+          summaryText: `Лидирует КРАСНЫЙ (${redName}) — Единогласное (3–0)`,
+          badgeClass: 'px-4 py-2 rounded-xl bg-red-950/90 border border-red-500 text-xs sm:text-sm font-extrabold text-red-200'
+        };
+      }
+      if (blueWins === 3) {
+        return {
+          winner: 'blue',
+          method: 'Единогласное решение судей (Unanimous Decision)',
+          summaryText: `Лидирует СИНИЙ (${blueName}) — Единогласное (3–0)`,
+          badgeClass: 'px-4 py-2 rounded-xl bg-blue-950/90 border border-blue-500 text-xs sm:text-sm font-extrabold text-blue-200'
+        };
+      }
+      if (redWins === 2 && blueWins === 1) {
+        return {
+          winner: 'red',
+          method: 'Раздельное решение судей (Split Decision)',
+          summaryText: `Лидирует КРАСНЫЙ (${redName}) — Раздельное (2–1)`,
+          badgeClass: 'px-4 py-2 rounded-xl bg-red-950/90 border border-red-500 text-xs sm:text-sm font-extrabold text-red-200'
+        };
+      }
+      if (blueWins === 2 && redWins === 1) {
+        return {
+          winner: 'blue',
+          method: 'Раздельное решение судей (Split Decision)',
+          summaryText: `Лидирует СИНИЙ (${blueName}) — Раздельное (2–1)`,
+          badgeClass: 'px-4 py-2 rounded-xl bg-blue-950/90 border border-blue-500 text-xs sm:text-sm font-extrabold text-blue-200'
+        };
+      }
+      if (redWins === 2 && draws === 1) {
+        return {
+          winner: 'red',
+          method: 'Решение большинства судей (Majority Decision)',
+          summaryText: `Лидирует КРАСНЫЙ (${redName}) — Большинством (2–0–1)`,
+          badgeClass: 'px-4 py-2 rounded-xl bg-red-950/90 border border-red-500 text-xs sm:text-sm font-extrabold text-red-200'
+        };
+      }
+      if (blueWins === 2 && draws === 1) {
+        return {
+          winner: 'blue',
+          method: 'Решение большинства судей (Majority Decision)',
+          summaryText: `Лидирует СИНИЙ (${blueName}) — Большинством (2–0–1)`,
+          badgeClass: 'px-4 py-2 rounded-xl bg-blue-950/90 border border-blue-500 text-xs sm:text-sm font-extrabold text-blue-200'
+        };
+      }
+
+      let drawLabel = 'Ничья (Split Draw)';
+      if (draws === 3) drawLabel = 'Единогласная ничья (Unanimous Draw)';
+      else if (draws === 2) drawLabel = 'Ничья большинством (Majority Draw)';
+
+      return {
+        winner: 'draw',
+        method: `${drawLabel} — тай-брейк Правило 9.1.8.5`,
+        summaryText: `${drawLabel} (Правило 9.1.8.5)`,
+        badgeClass: 'px-4 py-2 rounded-xl bg-amber-950/80 border border-amber-500 text-xs sm:text-sm font-extrabold text-amber-200'
+      };
+    }
+
+    // =========================================================================
+    // 4. MOBILE JUDGE REMOTE LOGIC (COLOR & SCORE 10..7 SELECTION)
+    // =========================================================================
+    function switchAppMode(mode) {
+      state.appMode = mode;
+      const mainView = document.getElementById('mainScoreboardView');
+      const judgeView = document.getElementById('judgeRemoteView');
+      const tabMain = document.getElementById('tabMainBtn');
+      const tabJudge = document.getElementById('tabJudgeBtn');
+
+      const mainOnlyEls = [
+        document.getElementById('soundTestBar'),
+        document.getElementById('openPairingModalBtn'),
+        document.getElementById('openScoringBtn'),
+        document.getElementById('displayModeBtn')
+      ];
+
+      if (mode === 'judge') {
+        mainView.classList.add('hidden');
+        judgeView.classList.remove('hidden');
+        tabJudge.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition bg-yellow-500 text-slate-950 shadow';
+        tabMain.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition text-slate-300 hover:text-white';
+        mainOnlyEls.forEach((el) => el && el.classList.add('hidden'));
+        renderRemoteUI();
+      } else {
+        judgeView.classList.add('hidden');
+        mainView.classList.remove('hidden');
+        tabMain.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition bg-yellow-500 text-slate-950 shadow';
+        tabJudge.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition text-slate-300 hover:text-white';
+        mainOnlyEls.forEach((el) => el && el.classList.remove('hidden'));
+        renderJudgesTable();
+      }
+    }
+
+    function selectRemoteJudge(judgeIdx) {
+      state.remoteJudgeIdx = judgeIdx;
+      for (let i = 0; i < 3; i++) {
+        const btn = document.getElementById(`remJudgeBtn${i}`);
+        if (i === judgeIdx) {
+          btn.className = 'py-3 rounded-xl font-black text-sm border-2 bg-yellow-500 border-yellow-300 text-slate-950 shadow-lg transition';
+        } else {
+          btn.className = 'py-3 rounded-xl font-black text-sm border-2 bg-arena-bg border-arena-border text-slate-300 transition';
+        }
+      }
+      renderRemoteUI();
+      sendSyncPayload({ type: 'JUDGE_HELLO', judgeIdx });
+    }
+
+    function selectRemoteRound(roundIdx) {
+      state.remoteRoundIdx = roundIdx;
+      for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`remRoundBtn${i}`);
+        if (i === roundIdx) {
+          btn.className = 'py-2.5 rounded-xl font-extrabold text-xs sm:text-sm border bg-yellow-500/20 border-yellow-500 text-yellow-300 transition';
+        } else {
+          btn.className = 'py-2.5 rounded-xl font-extrabold text-xs sm:text-sm border bg-arena-bg border-arena-border text-slate-300 transition';
+        }
+      }
+    }
+
+    function setRemoteCornerScore(corner, val) {
+      if (corner === 'red') state.remoteRedScore = val;
+      else state.remoteBlueScore = val;
+      renderRemoteScoreButtons();
+    }
+
+    function setRemoteBothScores(redVal, blueVal) {
+      state.remoteRedScore = redVal;
+      state.remoteBlueScore = blueVal;
+      renderRemoteScoreButtons();
+    }
+
+    function renderRemoteScoreButtons() {
+      document.getElementById('remRedSelectedVal').textContent = state.remoteRedScore;
+      document.getElementById('remBlueSelectedVal').textContent = state.remoteBlueScore;
+      document.getElementById('sendScorePreview').textContent = `${state.remoteRedScore} : ${state.remoteBlueScore}`;
+
+      [10, 9, 8, 7].forEach((num) => {
+        const rBtn = document.getElementById(`remRedBtn${num}`);
+        if (state.remoteRedScore === num) {
+          rBtn.className = 'py-3.5 rounded-xl font-mono text-xl font-black border-2 bg-red-600 border-white text-white shadow-lg scale-[1.03] transition';
+        } else {
+          rBtn.className = 'py-3.5 rounded-xl font-mono text-xl font-black border-2 bg-black/40 border-red-900/60 text-red-200 hover:border-red-500 transition';
+        }
+
+        const bBtn = document.getElementById(`remBlueBtn${num}`);
+        if (state.remoteBlueScore === num) {
+          bBtn.className = 'py-3.5 rounded-xl font-mono text-xl font-black border-2 bg-blue-600 border-white text-white shadow-lg scale-[1.03] transition';
+        } else {
+          bBtn.className = 'py-3.5 rounded-xl font-mono text-xl font-black border-2 bg-black/40 border-blue-900/60 text-blue-200 hover:border-blue-500 transition';
+        }
+      });
+    }
+
+    function renderRemoteUI() {
+      const fightNum = document.getElementById('fightNumberInput').value || '1';
+      const redName = document.getElementById('redNameInput').value.trim() || 'КРАСНЫЙ УГОЛ';
+      const blueName = document.getElementById('blueNameInput').value.trim() || 'СИНИЙ УГОЛ';
+
+      document.getElementById('remRedFighterName').textContent = redName;
+      document.getElementById('remBlueFighterName').textContent = blueName;
+      document.getElementById('remHistoryFightNum').textContent = fightNum;
+      document.getElementById('remoteBoutSummary').textContent = `Бой №${fightNum} • Раунд ${state.currentRound} из ${state.totalRounds}`;
+      document.getElementById('remoteActiveRoundHint').textContent = state.isExtraRound
+        ? 'Текущий: Экстра-раунд'
+        : `Текущий: Раунд ${state.currentRound}`;
+
+      renderRemoteScoreButtons();
+
+      // Render Judge's sent history
+      const histEl = document.getElementById('remoteHistoryList');
+      const jIdx = state.remoteJudgeIdx;
+      let histHtml = '';
+      for (let r = 0; r < 3; r++) {
+        const sc = state.scores[r][jIdx];
+        const has = sc.red !== null && sc.blue !== null;
+        histHtml += `
+          <div class="p-2 rounded-lg ${has ? 'bg-slate-800 border border-yellow-500/40 text-white font-bold' : 'bg-arena-bg border border-arena-border text-slate-500'}">
+            Р${r + 1}: ${has ? `${sc.red} : ${sc.blue}` : '— : —'}
+          </div>
+        `;
+      }
+      histEl.innerHTML = histHtml;
+    }
+
+    function sendRemoteScoreToMain() {
+      const jIdx = state.remoteJudgeIdx;
+      const rIdx = state.remoteRoundIdx;
+      const redVal = state.remoteRedScore;
+      const blueVal = state.remoteBlueScore;
+
+      // Update local state immediately
+      state.scores[rIdx][jIdx] = { red: redVal, blue: blueVal };
+      markJudgeConnected(jIdx);
+
+      // Broadcast via BroadcastChannel, localStorage, and WebRTC P2P
+      sendSyncPayload({
+        type: 'SUBMIT_SCORE',
+        judgeIdx: jIdx,
+        roundIdx: rIdx,
+        red: redVal,
+        blue: blueVal
+      });
+
+      renderRemoteUI();
+      if (state.appMode === 'main') {
+        renderJudgesTable();
+      }
+
+      // Visual confirmation banner
+      const statusEl = document.getElementById('remoteSendStatus');
+      statusEl.textContent = `✅ Судья ${jIdx + 1} • Раунд ${rIdx === 3 ? 'Экстра' : rIdx + 1}: отправлено (${redVal} : ${blueVal})`;
+      statusEl.classList.remove('hidden');
+      setTimeout(() => {
+        statusEl.classList.add('hidden');
+      }, 3500);
+    }
+
+    // =========================================================================
+    // 5. REAL-TIME SYNC ENGINE (BroadcastChannel + LocalStorage + Offline WebRTC)
+    // =========================================================================
+    const syncChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('gamma_mma_sync_v1') : null;
+
+    if (syncChannel) {
+      syncChannel.onmessage = (event) => {
+        handleIncomingSyncMessage(event.data);
+      };
+    }
+
+    // Fallback storage event sync across tabs in the same browser
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'gamma_mma_last_msg' && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          handleIncomingSyncMessage(parsed);
+        } catch (err) {}
+      }
+    });
+
+    function sendSyncPayload(payload) {
+      const packet = { ...payload, ts: Date.now() };
+      if (syncChannel) {
+        syncChannel.postMessage(packet);
+      }
+      try {
+        localStorage.setItem('gamma_mma_last_msg', JSON.stringify(packet));
+      } catch (e) {}
+
+      // Send over active WebRTC P2P data channels (for separate phones over local Wi-Fi without internet)
+      Object.values(webrtcPeers).forEach((peerObj) => {
+        if (peerObj.dc && peerObj.dc.readyState === 'open') {
+          peerObj.dc.send(JSON.stringify(packet));
+        }
+      });
+    }
+
+    function broadcastSyncState() {
+      sendSyncPayload({
+        type: 'SYNC_STATE',
+        fightNumber: document.getElementById('fightNumberInput').value,
+        division: document.getElementById('divisionInput').value,
+        redName: document.getElementById('redNameInput').value,
+        redClub: document.getElementById('redClubInput').value,
+        blueName: document.getElementById('blueNameInput').value,
+        blueClub: document.getElementById('blueClubInput').value,
+        totalRounds: state.totalRounds,
+        currentRound: state.currentRound,
+        isExtraRound: state.isExtraRound,
+        scores: state.scores
+      });
+    }
+
+    function handleIncomingSyncMessage(msg) {
+      if (!msg || !msg.type) return;
+
+      if (msg.type === 'JUDGE_HELLO') {
+        markJudgeConnected(msg.judgeIdx);
+        broadcastSyncState();
+      } else if (msg.type === 'SUBMIT_SCORE') {
+        state.scores[msg.roundIdx][msg.judgeIdx] = { red: msg.red, blue: msg.blue };
+        markJudgeConnected(msg.judgeIdx);
+        renderJudgesTable();
+        renderRemoteUI();
+      } else if (msg.type === 'SYNC_STATE') {
+        if (msg.fightNumber !== undefined) document.getElementById('fightNumberInput').value = msg.fightNumber;
+        if (msg.division !== undefined) document.getElementById('divisionInput').value = msg.division;
+        if (msg.redName !== undefined) document.getElementById('redNameInput').value = msg.redName;
+        if (msg.redClub !== undefined) document.getElementById('redClubInput').value = msg.redClub;
+        if (msg.blueName !== undefined) document.getElementById('blueNameInput').value = msg.blueName;
+        if (msg.blueClub !== undefined) document.getElementById('blueClubInput').value = msg.blueClub;
+        if (msg.totalRounds !== undefined) state.totalRounds = msg.totalRounds;
+        if (msg.currentRound !== undefined) {
+          state.currentRound = msg.currentRound;
+          selectRemoteRound(msg.isExtraRound ? 3 : Math.max(0, msg.currentRound - 1));
+        }
+        if (msg.isExtraRound !== undefined) state.isExtraRound = msg.isExtraRound;
+        if (msg.scores) state.scores = msg.scores;
+
+        renderJudgesTable();
+        renderRemoteUI();
+      }
+    }
+
+    function markJudgeConnected(judgeIdx) {
+      if (judgeIdx < 0 || judgeIdx > 2) return;
+      state.judgeConnected[judgeIdx] = true;
+      const count = state.judgeConnected.filter(Boolean).length;
+      document.getElementById('connectedJudgesCount').textContent = count;
+
+      const dot = document.getElementById(`judge${judgeIdx + 1}OnlineDot`);
+      if (dot) {
+        dot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 ml-1 shadow shadow-emerald-400';
+        dot.title = `Пульт Судьи ${judgeIdx + 1} подключён`;
+      }
+
+      const modalBadge = document.getElementById(`modalJ${judgeIdx}Status`);
+      if (modalBadge) {
+        modalBadge.textContent = `Судья ${judgeIdx + 1}: подключён ✓`;
+        modalBadge.className = 'px-3 py-1 rounded-full bg-emerald-950 border border-emerald-500 text-emerald-300 font-bold';
+      }
+    }
+
+    // =========================================================================
+    // 6. SERVERLESS OFFLINE WEBRTC P2P PAIRING (PHONE TO LAPTOP OVER WIFI)
+    // =========================================================================
+    const webrtcPeers = {}; // { [judgeIdx]: { pc, dc } }
+    let remotePeer = null;
+
+    function openPairingModal() {
+      document.getElementById('pairingModal').classList.remove('hidden');
+      const qrBox = document.getElementById('hostQrContainer');
+      qrBox.innerHTML = '';
+      const baseUrl = window.location.href.split('#')[0];
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrBox, {
+          text: `${baseUrl}#judge1`,
+          width: 140,
+          height: 140,
+          colorDark: '#0b0f17',
+          colorLight: '#ffffff'
+        });
+      }
+    }
+
+    function closePairingModal() {
+      document.getElementById('pairingModal').classList.add('hidden');
+    }
+
+    function openRemoteConnectModal() {
+      document.getElementById('remoteConnectModal').classList.remove('hidden');
+    }
+
+    function closeRemoteConnectModal() {
+      document.getElementById('remoteConnectModal').classList.add('hidden');
+    }
+
+    async function createHostWebRTCOffer() {
+      try {
+        const jIdx = parseInt(document.getElementById('hostPairJudgeSelect').value, 10);
+        const pc = new RTCPeerConnection({ iceServers: [] }); // Empty iceServers works completely offline on local LAN/Hotspot!
+        const dc = pc.createDataChannel('gamma_judge');
+
+        dc.onopen = () => {
+          markJudgeConnected(jIdx);
+          broadcastSyncState();
+        };
+        dc.onmessage = (ev) => {
+          try {
+            handleIncomingSyncMessage(JSON.parse(ev.data));
+          } catch (e) {}
+        };
+
+        webrtcPeers[jIdx] = { pc, dc };
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+
+        await waitForIceGathering(pc);
+        const payload = btoa(JSON.stringify({ j: jIdx, sdp: pc.localDescription }));
+        document.getElementById('hostOfferOutput').value = payload;
+      } catch (err) {
+        document.getElementById('hostOfferOutput').value = 'Ошибка WebRTC: ' + err.message;
+      }
+    }
+
+    async function acceptHostWebRTCAnswer() {
+      try {
+        const raw = document.getElementById('hostAnswerInput').value.trim();
+        if (!raw) return;
+        const parsed = JSON.parse(atob(raw));
+        const peerObj = webrtcPeers[parsed.j];
+        if (!peerObj) return;
+        await peerObj.pc.setRemoteDescription(new RTCSessionDescription(parsed.sdp));
+        document.getElementById('hostAnswerInput').value = '';
+        markJudgeConnected(parsed.j);
+      } catch (err) {
+        console.error('Invalid answer code:', err);
+      }
+    }
+
+    async function processRemoteOffer() {
+      try {
+        const raw = document.getElementById('remoteOfferInput').value.trim();
+        if (!raw) return;
+        const parsed = JSON.parse(atob(raw));
+        selectRemoteJudge(parsed.j);
+
+        const pc = new RTCPeerConnection({ iceServers: [] });
+        pc.ondatachannel = (ev) => {
+          const dc = ev.channel;
+          dc.onopen = () => {
+            document.getElementById('remoteConnText').textContent = `Подключено к главному табло (Судья ${parsed.j + 1})`;
+            sendSyncPayload({ type: 'JUDGE_HELLO', judgeIdx: parsed.j });
+          };
+          dc.onmessage = (mEv) => {
+            try {
+              handleIncomingSyncMessage(JSON.parse(mEv.data));
+            } catch (e) {}
+          };
+          webrtcPeers['host'] = { pc, dc };
+        };
+
+        remotePeer = pc;
+        await pc.setRemoteDescription(new RTCSessionDescription(parsed.sdp));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await waitForIceGathering(pc);
+
+        const answerCode = btoa(JSON.stringify({ j: parsed.j, sdp: pc.localDescription }));
+        document.getElementById('remoteAnswerOutput').value = answerCode;
+      } catch (err) {
+        document.getElementById('remoteAnswerOutput').value = 'Ошибка кода: ' + err.message;
+      }
+    }
+
+    function waitForIceGathering(pc) {
+      return new Promise((resolve) => {
+        if (pc.iceGatheringState === 'complete') {
+          resolve();
+          return;
+        }
+        const check = () => {
+          if (pc.iceGatheringState === 'complete') {
+            pc.removeEventListener('icegatheringstatechange', check);
+            resolve();
+          }
+        };
+        pc.addEventListener('icegatheringstatechange', check);
+        setTimeout(resolve, 1200);
+      });
+    }
+
+    function copyTextarea(id) {
+      const el = document.getElementById(id);
+      if (!el || !el.value) return;
+      el.select();
+      document.execCommand('copy');
+    }
+
+    function copyJudgeUrl(judgeNum) {
+      const baseUrl = window.location.href.split('#')[0];
+      const temp = document.createElement('textarea');
+      temp.value = `${baseUrl}#judge${judgeNum}`;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+    }
+
+    // =========================================================================
+    // 7. WINNER MODALS, DISPLAY CONTROLS & KEYBOARD SHORTCUTS
+    // =========================================================================
+    function declareDecisionWinner() {
+      pauseTimer();
+      if (!state.openScoring) toggleOpenScoring();
+      const { totals } = calculateJudgeTotals();
+      const outcome = evaluateOutcome(totals);
+      const scoreString = totals.map((t) => `${t.red}–${t.blue}`).join('   •   ');
+      showWinnerModal(outcome.winner, outcome.method, scoreString);
+    }
+
+    function declareStoppage(corner, method) {
+      pauseTimer();
+      const roundText = state.isExtraRound ? 'Экстра-раунд' : `Раунд ${state.currentRound}`;
+      const elapsed = Math.max(0, (state.isExtraRound ? state.extraDurationSec : state.roundDurationSec) - state.remainingSec);
+      showWinnerModal(corner, `Победа: ${method}`, `Остановка боя: ${roundText} • ${formatTime(elapsed)}`);
+    }
+
+    function showWinnerModal(winner, method, detail) {
+      const overlay = document.getElementById('winnerOverlay');
+      const card = document.getElementById('winnerCard');
+      const tag = document.getElementById('winnerCornerTag');
+      const nameEl = document.getElementById('winnerNameTitle');
+      const clubEl = document.getElementById('winnerClubTitle');
+      const methodEl = document.getElementById('winnerMethodText');
+      const detailEl = document.getElementById('winnerScoresDetail');
+
+      const redName = document.getElementById('redNameInput').value.trim() || 'КРАСНЫЙ УГОЛ';
+      const redClub = document.getElementById('redClubInput').value.trim();
+      const blueName = document.getElementById('blueNameInput').value.trim() || 'СИНИЙ УГОЛ';
+      const blueClub = document.getElementById('blueClubInput').value.trim();
+
+      if (winner === 'red') {
+        card.className = 'max-w-2xl w-full rounded-3xl border-2 border-red-500 bg-gradient-to-b from-[#2b1117] to-[#0f131c] p-6 sm:p-10 text-center shadow-2xl relative';
+        tag.className = 'inline-block px-4 py-1 rounded-full bg-red-600 text-white text-xs font-black uppercase tracking-wider mb-4';
+        tag.textContent = 'ПОБЕДИТЕЛЬ — КРАСНЫЙ УГОЛ';
+        nameEl.textContent = redName;
+        clubEl.textContent = redClub;
+      } else if (winner === 'blue') {
+        card.className = 'max-w-2xl w-full rounded-3xl border-2 border-blue-500 bg-gradient-to-b from-[#111d36] to-[#0f131c] p-6 sm:p-10 text-center shadow-2xl relative';
+        tag.className = 'inline-block px-4 py-1 rounded-full bg-blue-600 text-white text-xs font-black uppercase tracking-wider mb-4';
+        tag.textContent = 'ПОБЕДИТЕЛЬ — СИНИЙ УГОЛ';
+        nameEl.textContent = blueName;
+        clubEl.textContent = blueClub;
+      } else {
+        card.className = 'max-w-2xl w-full rounded-3xl border-2 border-amber-500 bg-gradient-to-b from-[#261f10] to-[#0f131c] p-6 sm:p-10 text-center shadow-2xl relative';
+        tag.className = 'inline-block px-4 py-1 rounded-full bg-amber-500 text-slate-950 text-xs font-black uppercase tracking-wider mb-4';
+        tag.textContent = winner === 'nc' ? 'БОЙ НЕ СОСТОЯЛСЯ' : 'НИЧЬЯ ПО ЗАПИСКАМ';
+        nameEl.textContent = `${redName}  vs  ${blueName}`;
+        clubEl.textContent = `${redClub}  •  ${blueClub}`;
+      }
+
+      methodEl.textContent = method;
+      detailEl.textContent = detail;
+      overlay.classList.remove('hidden');
+    }
+
+    function closeWinnerOverlay() {
+      document.getElementById('winnerOverlay').classList.add('hidden');
+    }
+
+    function swapCorners() {
+      const rName = document.getElementById('redNameInput').value;
+      const rClub = document.getElementById('redClubInput').value;
+      const bName = document.getElementById('blueNameInput').value;
+      const bClub = document.getElementById('blueClubInput').value;
+
+      document.getElementById('redNameInput').value = bName;
+      document.getElementById('redClubInput').value = bClub;
+      document.getElementById('blueNameInput').value = rName;
+      document.getElementById('blueClubInput').value = rClub;
+
+      const tmpAdj = state.redAdjustment;
+      state.redAdjustment = state.blueAdjustment;
+      state.blueAdjustment = tmpAdj;
+
+      state.scores.forEach((roundArr) => {
+        roundArr.forEach((judgeObj) => {
+          const tmp = judgeObj.red;
+          judgeObj.red = judgeObj.blue;
+          judgeObj.blue = tmp;
+        });
+      });
+
+      renderAdjustments();
+      renderJudgesTable();
+      broadcastSyncState();
+    }
+
+    function nextBoutReset() {
+      pauseTimer(false);
+      const fightInput = document.getElementById('fightNumberInput');
+      fightInput.value = (parseInt(fightInput.value, 10) || 1) + 1;
+
+      document.getElementById('redNameInput').value = '';
+      document.getElementById('redClubInput').value = '';
+      document.getElementById('blueNameInput').value = '';
+      document.getElementById('blueClubInput').value = '';
+
+      state.currentRound = 1;
+      state.isExtraRound = false;
+      state.isRest = false;
+      state.remainingSec = state.roundDurationSec;
+      state.redAdjustment = 0;
+      state.blueAdjustment = 0;
+      state.scores = [
+        [{ red: null, blue: null }, { red: null, blue: null }, { red: null, blue: null }],
+        [{ red: null, blue: null }, { red: null, blue: null }, { red: null, blue: null }],
+        [{ red: null, blue: null }, { red: null, blue: null }, { red: null, blue: null }],
+        [{ red: null, blue: null }, { red: null, blue: null }, { red: null, blue: null }]
+      ];
+
+      renderTimer();
+      renderAdjustments();
+      renderJudgesTable();
+      broadcastSyncState();
+    }
+
+    function toggleOpenScoring() {
+      state.openScoring = !state.openScoring;
+      const btn = document.getElementById('openScoringBtn');
+      const icon = document.getElementById('openScoringIcon');
+      const label = document.getElementById('openScoringLabel');
+
+      if (state.openScoring) {
+        btn.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-700/60 text-xs font-bold text-emerald-300 transition';
+        icon.textContent = '👁️';
+        label.textContent = 'Оценки открыты';
+      } else {
+        btn.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-300 transition';
+        icon.textContent = '🙈';
+        label.textContent = 'Оценки скрыты';
+      }
+      renderJudgesTable();
+    }
+
+    function toggleMute() {
+      state.muted = !state.muted;
+      document.getElementById('muteIcon').textContent = state.muted ? '🔇' : '🔊';
+      document.getElementById('muteLabel').textContent = state.muted ? 'Без звука' : 'Звук ВКЛ';
+    }
+
+    function toggleDisplayMode() {
+      state.displayMode = !state.displayMode;
+      const panels = document.querySelectorAll('.control-panel');
+      const floatBtn = document.getElementById('exitDisplayFloatBtn');
+      const label = document.getElementById('displayModeLabel');
+
+      panels.forEach((el) => {
+        if (state.displayMode) el.classList.add('hidden');
+        else el.classList.remove('hidden');
+      });
+
+      if (state.displayMode) {
+        floatBtn.classList.remove('hidden');
+        label.textContent = 'Панель (H)';
+      } else {
+        floatBtn.classList.add('hidden');
+        label.textContent = 'Режим экрана';
+      }
+    }
+
+    function syncFighterDisplay() {
+      renderTotalsAndVerdict();
+    }
+
+    // Keyboard shortcuts (Space = Start/Pause, H = Presenter mode)
+    document.addEventListener('keydown', (e) => {
+      if (state.appMode !== 'main') return;
+      const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        toggleTimer();
+      } else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') {
+        toggleDisplayMode();
+      }
+    });
+
+    // URL Hash Auto-Routing (#judge1, #judge2, #judge3)
+    function checkInitialHashRoute() {
+      const h = window.location.hash.toLowerCase();
+      if (h === '#judge1') {
+        switchAppMode('judge');
+        selectRemoteJudge(0);
+      } else if (h === '#judge2') {
+        switchAppMode('judge');
+        selectRemoteJudge(1);
+      } else if (h === '#judge3') {
+        switchAppMode('judge');
+        selectRemoteJudge(2);
+      } else {
+        switchAppMode('main');
+      }
+    }
+
+    // Initialize
+    renderTimer();
+    renderAdjustments();
+    renderJudgesTable();
+    checkInitialHashRoute();
+  </script>
+</body>
+</html>

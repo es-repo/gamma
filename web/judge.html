@@ -1,0 +1,135 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GAMMA · Судья</title><link rel="stylesheet" href="/style.css">
+<header><div class="phone"><strong class="brand">GAMMA<span>АРЕНА · ММА</span></strong><small>СУДЕЙСКИЙ ПУЛЬТ</small></div></header>
+<main class="phone">
+<div class="row"><h1 id="title">Судья</h1><h2 id="round">Раунд</h2><span id="status" class="badge">Подключение</span></div>
+<div class="panel">
+<small id="fight"></small><div class="corners"></div>
+<div class="scores"><button disabled>10 : 9</button><button disabled>9 : 10</button><button disabled>10 : 8</button><button disabled>8 : 10</button><button disabled>10 : 7</button><button disabled>7 : 10</button><button disabled style="grid-column:span 2">10 : 10</button></div>
+<button class="primary" disabled id="send">Отправить оценку</button>
+<div class="notice" id="notice" role="status">Ожидание связи с ноутбуком</div>
+</div>
+<div class="cards" id="results" style="margin-top:16px"></div>
+<footer id="help">Оставьте страницу открытой до конца соревнования.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const [session,num,invite]=location.hash.slice(1).split('/'),seat=Number(num);
+const buttons=[...document.querySelectorAll('.scores button')];
+const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+const store='gamma:'+location.hash;
+const pairs=buttons.map(b=>b.textContent.split(':').map(Number));
+const corners=['Красный','Синий'];
+document.querySelector('.corners').innerHTML=corners.map((name,i)=>'<div class="corner"><b id="fighter'+i+'"></b><small id="club'+i+'"></small>'+[10,9,8,7].map(v=>'<button disabled data-side="'+i+'" aria-label="'+name+' '+v+'">'+v+'</button>').join('')+'</div>').join('');
+const individual=[...document.querySelectorAll('[data-side]')];
+let bout='',openForScoring=false,finished=false,rounds=3,extra=false;
+let data={key:uid(),pending:null},ws,ready=false,stopped=false,round=0,cards=[],choice=[],retry,delay=500,last=0;
+// A separate HTTP trace distinguishes a UI click from WebSocket receipt.
+function trace(event){
+ fetch('/trace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seat,key:data.key,event})}).catch(()=>{});
+}
+window.addEventListener('error',()=>trace('client_error'));
+function save(){
+ try{localStorage.setItem(store,JSON.stringify(data))}
+ catch{$('help').textContent='Память недоступна. Не закрывайте страницу, иначе потребуется новый код.'}
+}
+function notify(text,ok=null){$('notice').textContent=text;$('notice').className='notice '+(ok===null?'':ok?'ok':'warn')}
+function render(){
+ const card=cards[round-1],lock=!!(card||data.pending||!ready||!openForScoring);
+ $('status').textContent=ready?'На связи':'Нет связи';
+ $('status').className='badge '+(ready?'ok':'warn');
+ $('round').textContent=round?(extra?'Экстра-раунд':'Раунд '+round+' из '+rounds):'Ожидание раунда';
+ const selected=card||data.pending;
+ if(selected)choice=[selected.red,selected.blue];
+ buttons.forEach((b,i)=>{b.disabled=lock;b.setAttribute('aria-pressed',pairs[i].every((v,k)=>v===choice[k]))});
+ individual.forEach(b=>{b.disabled=lock;b.setAttribute('aria-pressed',choice[b.dataset.side]===Number(b.textContent))});
+ const complete=choice[0]&&choice[1];
+ $('send').disabled=lock||!complete;
+ $('send').textContent=card?'Оценка принята · '+card.red+' : '+card.blue:
+  data.pending?'Ждём подтверждения…':!ready?'Нет связи':finished?'Бой завершён':!openForScoring?'Приём закрыт':!complete?'Сначала выберите счёт':'Отправить оценку · '+choice.join(' : ');
+ $('results').innerHTML=cards.slice(0,rounds+Number(extra)).map((c,i)=>'<div class="'+(i+1===round?'active':'')+'"><small>'+(i===rounds?'Экстра':'Раунд '+(i+1))+'</small><b>'+(c?c.red+' : '+c.blue:'—')+'</b></div>').join('');
+ if(stopped)notify('Код недействителен. Запросите новый код у оператора.',false);
+ else if(data.pending)notify('Раунд '+data.pending.round+' · Нет подтверждения. Ждём ответа ноутбука…');
+ else if(!ready)notify('Восстанавливаем связь с ноутбуком…',false);
+ else if(card)notify('Получено на ноутбуке: '+card.red+' : '+card.blue,true);
+ else if(finished)notify('Бой завершён. Ожидайте следующего боя.',true);
+ else if(!openForScoring)notify('Ожидайте открытия приёма оценок.');
+ else if(complete)notify('Оценка ещё не отправлена. Нажмите «Отправить оценку».');
+ else notify('Выберите счёт или баллы обоих углов.');
+}
+function submit(){
+ if(!ready||!data.pending)return;
+ try{
+  if(ws.readyState!==WebSocket.OPEN)throw Error();
+  ws.send(JSON.stringify({type:'score',card:data.pending}));
+ }catch{trace('send_failed');connect();return}
+ const id=data.pending.id,socket=ws;
+ setTimeout(()=>{if(ws===socket&&data.pending?.id===id){trace('retry');connect()}},5000);
+}
+individual.forEach(b=>b.onclick=()=>{choice[b.dataset.side]=Number(b.textContent);trace('selected');render()});
+buttons.forEach((b,i)=>b.onclick=()=>{choice=[...pairs[i]];trace('selected');render()});
+$('send').onclick=()=>{
+ if(!ready||!openForScoring||!choice[0]||!choice[1]||cards[round-1]||data.pending)return;
+ if(Math.max(...choice)<10&&!confirm('Оба угла получили меньше 10. Отправить '+choice.join(' : ')+'?'))return;
+ trace('submit_clicked');
+ const [red,blue]=choice;
+ data.pending={id:uid(),bout,round,red,blue};save();render();submit()
+};
+function connect(){
+ if(stopped)return;
+ clearTimeout(retry);
+ if(ws){ws.onclose=null;ws.close()}
+ ready=false;render();
+ const socket=ws=new WebSocket('ws://'+location.host+'/ws');
+ last=Date.now();
+ socket.onopen=()=>{if(ws===socket)socket.send(JSON.stringify({session,seat,invite,key:data.key}))};
+ socket.onmessage=e=>{
+  if(ws!==socket)return;
+  last=Date.now();
+  const m=JSON.parse(e.data);
+  if(m.type==='ping'){socket.send(JSON.stringify({type:'pong',id:m.id}));return}
+  if(m.type==='denied'){stopped=true;ready=false;socket.close()}
+  if(m.type==='state'){
+   if(round!==m.round||bout!==m.bout)choice=[];
+   bout=m.bout;rounds=m.setup.rounds;extra=m.extra;openForScoring=m.open;finished=m.finished;
+   $('fight').textContent=[m.setup.event,m.setup.arena,'Бой № '+m.setup.number,m.setup.category].filter(Boolean).join(' · ');
+   corners.forEach((name,i)=>{
+    $('fighter'+i).textContent=name+' · '+(m.setup.names[i]||'—');
+    $('club'+i).textContent=m.setup.clubs[i];
+   });
+   cards=m.cards;round=m.round;ready=true;delay=500;
+   if(data.pending){
+    const p=data.pending,old=cards[p.round-1];
+    if(old?.id===p.id){trace('receipt_seen');data.pending=null;save()}
+    else if(p.bout!==bout||p.round!==round||old||!openForScoring){$('help').textContent='Оценка за раунд '+p.round+' не принята. Сообщите оператору.';data.pending=null;save()}
+    else submit();
+   }
+  }
+  if(m.type==='ack'&&m.card.id===data.pending?.id){
+    trace('receipt_seen');cards[m.card.round-1]=m.card;data.pending=null;save();
+  }
+  if(m.type==='storage'){$('help').textContent='Ошибка записи на ноутбуке. Сообщите оператору. Повтор через 5 секунд.'}
+  if(m.type==='invalid'||m.type==='conflict'){
+   data.pending=null;save();$('help').textContent='Оценка отклонена. Проверьте раунд с оператором.';connect();return
+  }
+  render()
+ };
+ socket.onclose=()=>{
+  if(ws!==socket)return;
+  ready=false;render();
+  if(!stopped){retry=setTimeout(connect,delay);delay=Math.min(5000,delay*2)}
+ };
+}
+if(/^[a-f0-9]{32}\/[1-3]\/[a-f0-9]{32}$/.test(location.hash.slice(1))){
+ $('title').textContent='Судья '+seat;
+ try{data=JSON.parse(localStorage.getItem(store))||data}catch{}
+ save();
+ fetch('/loaded',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seat,invite})}).catch(()=>{});
+ connect();
+ setInterval(()=>{if(ws&&ws.readyState<2&&Date.now()-last>10000)connect()},1000);
+ const resume=()=>{if(!document.hidden&&(!ready||Date.now()-last>4000))connect()};
+ document.addEventListener('visibilitychange',resume);
+ window.addEventListener('online',resume);
+ window.addEventListener('pageshow',e=>{if(e.persisted)resume()});
+}else{stopped=true;render()}
+</script></html>

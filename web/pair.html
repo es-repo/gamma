@@ -1,0 +1,81 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GAMMA · Пульты судей</title><link rel="stylesheet" href="/style.css">
+<header><div><strong class="brand">GAMMA<span>АРЕНА · ММА</span></strong><small id="address"></small></div></header>
+<main>
+<div class="row"><div><h1>Пульты судей</h1><small id="fight"></small></div><a class="btn" href="/log">Скачать журнал ↓</a></div><section class="panel row"><div><b>Сеть ноутбука</b><p class="muted">Подключите телефоны к этой сети и отсканируйте по одному коду на каждого судью.</p></div>
+<div class="row"><select aria-label="Адрес сервера" id="ip"></select><button id="refresh" title="Обновить список сетей">↻</button></div></section>
+<div id="warning" class="warn" hidden></div>
+<div class="row" style="margin-top:22px"><div class="row"><h2 id="round"></h2><span id="count" class="badge"></span><span id="total" class="muted"></span></div>
+</div>
+<div class="grid" id="grid"></div>
+<footer>Новый код отключит прежний пульт. Для проверки на одном ноутбуке откройте ссылки под кодами в отдельных вкладках.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let current='',last='',busy=false,missing=false;
+async function get(path){const r=await fetch(path);if(!r.ok)throw Error();return r.json()}
+async function networks(){
+ const list=await get('/interfaces');
+ $('ip').replaceChildren(...list.map(([ip])=>new Option(ip+(ip==='127.0.0.1'?' · Только ноутбук':''),ip)));
+ $('ip').value=current;
+ missing=!!current&&!$('ip').value;
+}
+function render(d){
+ const ip=d.addr.split(':')[0];
+ if(ip!==current){current=ip;$('ip').value=ip;missing=!$('ip').value}
+ $('address').textContent=d.addr+'  /  версия '+d.version;
+ const local=ip==='127.0.0.1';
+ $('warning').hidden=!missing&&!local;
+ $('warning').textContent=missing?'Адрес больше недоступен. Выберите другую сеть.':'Доступ только с ноутбука. Для подключения телефонов выберите адрес беспроводной сети.';
+ const s=d.setup;
+ $('fight').textContent=[s.event,s.arena,'Бой № '+s.number,s.category].filter(Boolean).join(' · ');
+ $('round').textContent=d.extra?'Экстра-раунд':'Раунд '+d.round+' из '+s.rounds;
+ const online=d.seats.filter(s=>s.online).length;
+ $('count').textContent=online+' из 3 на связи';
+ $('count').className='badge'+(online===3?' ok':'');
+ $('total').textContent='Оценок за раунд · '+d.seats.filter(x=>x.cards[d.round-1]).length+' / 3';
+ d.seats.forEach((s,i)=>{
+  const n=i+1;
+  let el=$('seat'+n);
+  if(!el){
+   el=document.createElement('article');el.id='seat'+n;
+   el.innerHTML='<div class="row"><h2>Судья '+n+'</h2><span class="badge"></span></div><div class="qr"></div><div class="cards"></div><div class="metrics"></div><button class="light">Обновить код</button>';
+   el.querySelector('button').onclick=()=>{if(confirm('Отключить прежний телефон и создать новый код? Оценки сохранятся.'))act({replace:n})};
+   $('grid').append(el);
+  }
+  const badge=el.querySelector('.badge');
+  badge.textContent=s.online?'На связи':s.paired?'Нет связи':s.loaded?'Страница открыта':'Ожидание';
+  badge.className='badge'+(s.online?' ok':s.paired?' warn':'');
+  const qr=el.querySelector('.qr');
+  if(qr.dataset.link!==(s.link||'')){
+    qr.dataset.link=s.link||'';qr.replaceChildren();
+    if(s.link){
+     qr.innerHTML=s.qr;
+     const a=document.createElement('a');a.href=s.link;a.target='_blank';a.rel='noopener';a.textContent='Открыть пульт ↗';
+     const copy=document.createElement('button');copy.textContent='Копировать ссылку';
+     copy.onclick=async()=>{try{await navigator.clipboard.writeText(a.href);copy.textContent='Скопировано'}catch{prompt('Скопируйте ссылку',a.href)}};
+     qr.append(a,copy);
+    }else qr.textContent='Телефон привязан';
+  }
+  el.querySelector('.cards').innerHTML=s.cards.slice(0,d.setup.rounds+Number(d.extra)).map((c,j)=>'<div class="'+(j+1===d.round?'active':'')+'"><small>'+(j===d.setup.rounds?'Экстра':'Раунд '+(j+1))+'</small><b>'+(c?c.join(' : '):'—')+'</b></div>').join('');
+  el.querySelector('.metrics').innerHTML=['Задержка','Отклик','Разрывы'].map((title,k)=>'<div><small>'+title+'</small><strong>'+[s.online&&s.rtt!=null?s.rtt+' мс':'—',s.age!=null?s.age+' с назад':'—',s.drops][k]+'</strong></div>').join('');
+ });
+ last=d;
+}
+async function poll(){
+ if(busy)return;
+ busy=true;
+ try{render(await get('/state'))}catch{
+  $('warning').hidden=false;$('warning').textContent='Сервер недоступен. Проверьте программу на ноутбуке.';
+  $('grid').replaceChildren();$('count').textContent='Нет связи';$('count').className='badge warn';
+ }finally{busy=false}
+}
+async function act(body){
+ try{const r=await fetch('/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error()}
+ catch{alert('Не удалось выполнить действие. Проверьте сеть и адрес.')}
+ $('ip').value=current;poll()
+}
+$('ip').onchange=()=>{if(confirm('Сменить сеть? Всем судьям нужно будет заново отсканировать коды.'))act({ip:$('ip').value});else $('ip').value=current};
+$('refresh').onclick=networks;
+networks().finally(poll);setInterval(poll,1000);
+</script></html>

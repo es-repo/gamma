@@ -1,0 +1,69 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GAMMA · Арена</title><link rel="stylesheet" href="/arena.css">
+<style>
+body{display:grid;align-content:center;min-height:100vh;padding:3vw;gap:3vw;text-align:center}
+#stage{display:grid;grid-template-columns:1fr .95fr 1fr;gap:1vw}
+article{justify-content:center;align-items:center;min-height:45vh;text-align:center!important;padding:2vw}
+article h2{font-size:3.6vw}article p{font-size:1.9vw}article small{font-size:1.35vw}
+b{font-size:2.1vw}.clock{font-size:8vw}
+#result{font-size:3.5vw;overflow-wrap:anywhere}#lost{color:#ff8889;font-size:3vw}
+#stage .red>small,#stage .blue>small{align-self:center;font-size:1.15vw;padding:.5vw 1vw}
+#stage .clock{font-size:8vw}#stage #mode{font-size:1.3vw}#stage #phase{font-size:1.8vw}
+#result{display:none}body[data-winner]:not([data-winner=""]) #result{display:block;background:linear-gradient(95deg,transparent,#ffd34318,transparent);border-block:1px solid #fbc43466;padding:1vw 0;line-height:1.14}
+body[data-winner]:not([data-winner=""]) article{min-height:32vh}
+#announcement{font-size:1.25vw;color:#ffd557;letter-spacing:.4em;display:block}
+#champion{font-weight:900;text-transform:uppercase;font-size:4.5vw;margin-top:.45vw}
+#method{font-size:1.7vw;color:white;display:block;margin:.5vw}
+[data-winner=red] #champion{color:#ff8889}[data-winner=blue] #champion{color:#82b8ff}
+[data-winner=red] .red,[data-winner=blue] .blue{outline:4px solid #ffcf43}
+#lost:empty{display:none}
+#info{min-width:0;overflow-wrap:anywhere;text-align:right}
+#stage .clock{font-size:8vw}
+#stage #phase{font-size:max(18px,1.8vw)}
+#stage #mode,#stage .red>small,#stage .blue>small,#announcement{font-size:max(16px,1.4vw)}
+#stage article p,#method{font-size:max(18px,1.9vw)}
+#stage article h2{font-size:max(26px,3.35vw);text-transform:uppercase}
+#stage article b[id^=s]{width:100%;display:flex;justify-content:center;gap:.7vw}
+#stage article b span{background:#060b1670;border-radius:8px;padding:.5vw;flex:1;font-size:max(22px,2.6vw);color:var(--light)}
+#stage article b small{display:block;font-size:max(14px,1.1vw);letter-spacing:0}
+#stage .adjust{font-size:max(16px,1.45vw);color:var(--light)}
+@media(max-width:900px){body{padding:2vw}#stage{grid-template-columns:1fr 1fr}#stage article{min-height:unset;padding:10px}#stage article:nth-child(2){grid-column:1/-1;grid-row:1}#stage .clock{font-size:14vw}#info,#lost{font-size:18px}#champion{font-size:28px}#stage article b small{font-size:13px}}
+@media(max-width:540px){#stage{grid-template-columns:1fr}#stage article h2{margin:8px 0}#stage article p{padding:0}}
+#stage article h2{width:100%}
+body[data-winner]:not([data-winner=""]){gap:1.4vw;padding:1.5vw 3vw}
+body[data-winner]:not([data-winner=""]) article{padding:1vw}
+#info{white-space:normal}
+</style>
+<div class="bar"><span class="brand">GAMMA<span>АРЕНА · ММА</span></span><b class="push" id="info"></b></div>
+<div id="stage">
+<article class="red"><small>КРАСНЫЙ УГОЛ</small><h2 id="n0"></h2><p id="c0"></p><b id="s0"></b><div class="adjust" id="adj0"></div></article>
+<article><b class="ok" id="phase"></b><div class="clock" id="clock"></div><small id="mode"></small></article>
+<article class="blue"><small>СИНИЙ УГОЛ</small><h2 id="n1"></h2><p id="c1"></p><b id="s1"></b><div class="adjust" id="adj1"></div></article>
+</div>
+<div id="result"><small id="announcement"></small><div id="champion"></div><b id="method"></b></div><div id="lost"></div>
+<script src="/labels.js"></script><script>
+const $=id=>document.getElementById(id);
+document.ondblclick=()=>document.documentElement.requestFullscreen?.();
+async function update(){
+ try{
+ const r=await fetch('/screen',{signal:AbortSignal.timeout(2000)}),b=await r.json(),s=b.setup;
+ $('info').textContent=[s.event,s.arena,'Бой № '+s.number,s.category].filter(Boolean).join('   ·   ');
+ for(let i=0;i<2;i++){
+ fitName($('n'+i),s.names[i]||'—');$('c'+i).textContent=s.clubs[i];
+ $('s'+i).innerHTML=b.totals?b.totals.map((t,j)=>'<span><small>Судья '+(j+1)+'</small>'+(t?t[i]:'—')+'</span>').join(''):'';
+ const delta=b.adjustments?.[i];
+ $('adj'+i).textContent=delta?'Поправка '+(delta>0?'+':'')+delta:'';
+ }
+ const sec=Math.ceil(b.ms/1000);
+ $('clock').textContent=[Math.floor(sec/60),sec%60].map(x=>String(x).padStart(2,'0')).join(':');
+ $('phase').textContent=b.resting?'Перерыв':b.extra?'Экстра-раунд':'Раунд '+b.round+' / '+s.rounds;
+ const w=b.result?.winner||'';
+ document.body.dataset.winner=w;
+ updateClock(b);
+ $('announcement').textContent=['red','blue'].includes(w)?'ПОБЕДИТЕЛЬ':'РЕЗУЛЬТАТ БОЯ';
+ $('champion').textContent={red:s.names[0],blue:s.names[1],draw:'Ничья',nc:'Бой не состоялся'}[w]||'';
+ $('method').textContent=w==='nc'?'':methodLabel(b.result?.method)||'';
+ $('lost').textContent='';
+ }catch{$('lost').textContent='Нет связи с пультом';$('clock').textContent='—'}
+ setTimeout(update,150)
+}update()
+</script></html>

@@ -1,0 +1,15 @@
+/target/
+/tester/target/
+/dist/
+/tmp/
+.DS_Store
+.env
+.env.*
+*.sqlite*
+*.db
+*.db-*
+*.log
+gamma-log*.json
+gamma-test*.json
+gamma-audit*.json
+gamma*.csv

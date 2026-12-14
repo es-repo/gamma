@@ -1,0 +1,48 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GAMMA · Пульт оператора</title><link rel="stylesheet" href="/arena.css">
+<body class="operator">
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+<symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/></symbol>
+<symbol id="mobile" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4M10 5h4"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 2h6v5H9zM8 12h8m-8 5h6"/></symbol>
+<symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m0 8 3-4m3-2 2-2"/></symbol>
+<symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v6m-5 0h10"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+<symbol id="edit" viewBox="0 0 24 24"><path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4"/></symbol>
+</svg>
+<header><div class="bar"><strong class="brand">GAMMA<span>АРЕНА · ММА</span></strong>
+<div class="tools"><button id="sound"></button><button data-cue="knock10">Стук ×3</button><button data-cue="horn0">Гудок</button><button data-cue="whistle10">Свисток</button></div>
+<span class="push"></span><button id="history"><svg><use href="#file"/></svg>Протоколы</button>
+<a href="/pair" target="_blank" rel="noopener" id="judges"><svg><use href="#mobile"/></svg>Пульты судей <b id="connected">0/3</b></a>
+<a href="/display" target="_blank" rel="noopener" class="accent"><svg><use href="#screen"/></svg>Экран арены ↗</a></div></header>
+<main>
+<div id="alert" role="alert" hidden></div>
+<div class="bar meta"><div><small id="event"></small><h1 id="heading">Подключение…</h1></div>
+<span class="push"></span><button id="tournament">Управление турниром</button><button id="show">Табло · Р</button><button id="setup"><svg><use href="#edit"/></svg>Настроить бой</button><button id="new">Следующий бой →</button></div>
+<section class="stage">
+<article class="red"><small>КРАСНЫЙ УГОЛ</small><h2 id="name0"></h2><p id="club0"></p><div class="push"></div>
+<div class="sum" id="sum0"></div>
+<div class="bar penalty"><span id="pen0"></span><span class="push"></span><button data-pen="0">−1</button><button data-pen="0">+1</button></div></article>
+<article class="center">
+<div class="bar"><small id="phase"></small><span class="push"></span><small id="format"></small></div>
+<div class="clock" id="clock">00:00</div><span id="mode"></span>
+<div class="controls"><button id="play">Старт</button><button id="clockEdit"><svg><use href="#timer"/></svg>Время</button><button id="reset">↺ Сброс</button></div>
+<div class="controls"><button id="rest">Перерыв</button><button id="next">Следующий раунд →</button><button id="extra">Экстра +2:00</button></div>
+</article>
+<article class="blue"><small>СИНИЙ УГОЛ</small><h2 id="name1"></h2><p id="club1"></p><div class="push"></div>
+<div class="sum" id="sum1"></div>
+<div class="bar penalty"><button data-pen="1">−1</button><button data-pen="1">+1</button><span class="push"></span><span id="pen1"></span></div></article>
+</section>
+<section class="bar formats"><small>РЕГЛАМЕНТ</small><div id="presets" class="bar"></div><span class="push"></span><button id="flip">⇄ Поменять углы</button></section>
+<section class="sheet">
+<div class="bar"><h2><svg><use href="#file"/></svg>Судейские записки</h2><span id="received"></span><span class="push"></span><button id="visibility"></button><button id="score">Открыть приём оценок</button></div>
+<table><thead><tr><th>Раунд</th><th id="j0"></th><th id="j1"></th><th id="j2"></th></tr></thead><tbody id="rows"></tbody><tfoot id="totals"></tfoot></table>
+<div class="bar"><small id="hint"></small><span class="push"></span><small>Ввод и правка · нажмите ячейку</small></div>
+</section>
+<section class="sheet finish"><div class="bar"><h2><svg><use href="#trophy"/></svg>Результат боя</h2><b id="result"></b><button hidden id="review">Итог боя</button><span class="push"></span><button id="stop">Досрочное завершение</button><button class="accent" id="decision">Решение судей</button></div>
+<div id="methods" class="bar"></div></section>
+<small>Пробел · старт / пауза　 Р · показать табло　 За 10 секунд до конца раунда — стук, до конца перерыва — свисток</small>
+</main>
+<iframe hidden inert title="Экран арены" id="presenter"></iframe><button hidden id="return">К пульту · Р</button>
+<dialog id="modal"><div class="bar"><h2 id="caption"></h2><span class="push"></span><button onclick="this.closest('dialog').close()">Закрыть</button></div><div id="body"></div></dialog>
+<script src="/labels.js"></script><script src="/audio.js"></script><script src="/app.js"></script></body></html>
